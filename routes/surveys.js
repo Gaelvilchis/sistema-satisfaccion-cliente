@@ -2,7 +2,6 @@
 
 const express = require("express")
 const router = express.Router()
-const { ObjectId } = require("mongodb")
 
 // RUTA GET (Lectura y Filtrado) - SIN AUTENTICACIÓN
 router.get("/", async (req, res) => {
@@ -48,7 +47,7 @@ router.put("/:id", async (req, res) => {
   // Si la solicitud es para "No Validar" y se pide ELIMINACIÓN PERMANENTE
   if (updates.validado === "ELIMINADO_Y_BORRAR") {
     try {
-      const result = await req.db.collection(req.COLLECTION_NAME).deleteOne({ _id: new ObjectId(req.params.id) })
+      const result = await req.db.collection(req.COLLECTION_NAME).deleteOne({ _id: req.params.id })
       if (result.deletedCount === 0) return res.status(404).json({ message: "Encuesta no encontrada para eliminar" })
       return res.json({ message: "Encuesta eliminada correctamente" })
     } catch (error) {
@@ -64,7 +63,7 @@ router.put("/:id", async (req, res) => {
 
     const result = await req.db
       .collection(req.COLLECTION_NAME)
-      .updateOne({ _id: new ObjectId(req.params.id) }, { $set: updates })
+      .updateOne({ _id: req.params.id }, { $set: updates })
     if (result.matchedCount === 0) return res.status(404).json({ message: "Encuesta no encontrada" })
     res.json({ message: "Encuesta actualizada correctamente" })
   } catch (error) {

@@ -8,6 +8,8 @@ import { Star, FileText, CheckCircle, XCircle, Lightbulb } from "lucide-react"
 import Chart from "chart.js/auto"
 import "chartjs-plugin-annotation"
 import type { AnnotationOptions } from "chartjs-plugin-annotation"
+import ChartDataLabels from "chartjs-plugin-datalabels"
+import FormularioEncuesta from "./components/FormularioEncuesta"
 
 // =======================================================
 // CONFIGURACIÓN DE RUTAS Y CONSTANTES (CORREGIDA)
@@ -23,7 +25,7 @@ const tabRoutes: { [key: string]: string } = {
   PERIODOS: "/dashboard/periodos", // Esto direccionará a tu nueva página
 }
 
-const API_METRICS_URL = "https://flecha-roja-satisfaccion.onrender.com/api/metrics"
+const API_METRICS_URL = "http://localhost:3000/api/metrics"
 
 // =======================================================
 // TIPOS DE DATOS
@@ -42,6 +44,7 @@ interface Survey {
   comentComodidad?: string
   comentLimpieza?: string
   especifSeguridad?: string
+  cumplioExpectativas?: string
 }
 
 interface MetricsState {
@@ -56,13 +59,8 @@ interface MetricsState {
   data: Survey[] | null
 }
 
-const DEFAULT_WEIGHTS: { [key: string]: number } = {
-  "Muy Buena": 3,
-  Buena: 2,
-  Regular: 1,
-  Mala: 0,
-  "Muy Mala": 0,
-}
+// Binary satisfaction: "Muy Buena" and "Buena" = SATISFIED, rest = UNSATISFIED
+const SATISFIED_RATINGS = ["Muy Buena", "Buena"]
 
 const RATING_FIELDS: (keyof Survey)[] = [
   "califExperienciaCompra",
@@ -102,26 +100,34 @@ const ratingToScore = (ratingText: string): number => {
 }
 
 const processDataForMetrics = (surveyData: Survey[]): { globalAverage: number; averages: number[] } => {
-  const fieldScores: { [key: string]: { sum: number; count: number } } = {}
-  Object.keys(chartLabels).forEach((key) => (fieldScores[key] = { sum: 0, count: 0 }))
+  const fieldScores: { [key: string]: { satisfied: number; total: number } } = {}
+  Object.keys(chartLabels).forEach((key) => (fieldScores[key] = { satisfied: 0, total: 0 }))
+
+  let totalSatisfiedAll = 0
+  let totalResponsesAll = 0
 
   surveyData.forEach((doc) => {
     Object.keys(fieldScores).forEach((field) => {
-      const score = ratingToScore(doc[field as keyof Survey] as string)
-      if (score > 0) {
-        fieldScores[field].sum += score
-        fieldScores[field].count += 1
+      const rating = (doc[field as keyof Survey] as string) || ""
+      if (rating) {
+        fieldScores[field].total += 1
+        totalResponsesAll += 1
+        if (SATISFIED_RATINGS.includes(rating)) {
+          fieldScores[field].satisfied += 1
+          totalSatisfiedAll += 1
+        }
       }
     })
   })
 
+  // Calculate satisfaction percentage for each field (0-100%)
   const averages = Object.keys(fieldScores).map((field) => {
-    const { sum, count } = fieldScores[field]
-    return count > 0 ? Number.parseFloat((sum / count).toFixed(1)) : 0
+    const { satisfied, total } = fieldScores[field]
+    return total > 0 ? Number.parseFloat(((satisfied / total) * 100).toFixed(1)) : 0
   })
 
-  const totalSumOfAverages = averages.reduce((sum, avg) => sum + avg, 0)
-  const globalAverage = averages.length > 0 ? Number.parseFloat((totalSumOfAverages / averages.length).toFixed(2)) : 0
+  // Pooled Global Average matching Resumen.tsx
+  const globalAverage = totalResponsesAll > 0 ? Number.parseFloat(((totalSatisfiedAll / totalResponsesAll) * 100).toFixed(2)) : 0
 
   return { globalAverage, averages }
 }
@@ -212,6 +218,8 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     data: null,
   })
 
+  const [showSurveyForm, setShowSurveyForm] = useState(false)
+
   const navigate = useNavigate()
   const location = useLocation()
   const chartRef = useRef<HTMLCanvasElement>(null)
@@ -262,24 +270,23 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
 
         const { globalAverage } = processDataForMetrics(validadasData)
 
-        // Cálculo de Satisfacción Ponderada (Lógica de Resumen.tsx)
-        const weights = DEFAULT_WEIGHTS
-        const maxWeight = Math.max(...Object.values(weights))
-        let totalWeightedScoreAll = 0
-        let totalResponsesAll = 0
+        // Binary satisfaction calculation - count Muy Buena + Buena responses
+        let totalSatisfiedResponses = 0
+        let totalResponses = 0
 
         validadasData.forEach((survey) => {
           RATING_FIELDS.forEach((field) => {
             const calif = survey[field] as string
-            if (calif && weights[calif] !== undefined) {
-              totalWeightedScoreAll += weights[calif]
-              totalResponsesAll += 1
+            if (calif) {
+              totalResponses += 1
+              if (SATISFIED_RATINGS.includes(calif)) {
+                totalSatisfiedResponses += 1
+              }
             }
           })
         })
 
-        const maxPossibleScoreAll = totalResponsesAll * maxWeight
-        const overallSatisfiedPercentage = maxPossibleScoreAll > 0 ? (totalWeightedScoreAll / maxPossibleScoreAll) * 100 : 0
+        const overallSatisfiedPercentage = totalResponses > 0 ? (totalSatisfiedResponses / totalResponses) * 100 : 0
 
         setMetrics((prevMetrics) => ({
           ...prevMetrics,
@@ -287,7 +294,7 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           data: processedSurveyData,
           globalAverage: globalAverage,
           overallSatisfiedPercentage: overallSatisfiedPercentage,
-          isOverallSatisfied: overallSatisfiedPercentage >= 80,
+          isOverallSatisfied: overallSatisfiedPercentage > 50,
           encuestasValidadas: validadas,
           encuestasInvalidadas: invalidadas,
           isLoading: false,
@@ -336,44 +343,46 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
 
     const backgroundColors = averages.map((avg) => {
       const baseColor = "#2A655F"
-      if (avg >= 8.5) return baseColor
-      if (avg >= 7) return "#245952"
-      if (avg >= 5) return "#1E4D47"
+      if (avg >= 80) return baseColor
+      if (avg >= 60) return "#245952"
+      if (avg >= 40) return "#1E4D47"
       return "#173E38"
     })
 
     const annotations: { [key: string]: AnnotationOptions } = {
       satisfactionLine: {
         type: "line",
-        yMin: 8.5,
-        yMax: 8.5,
+        yMin: 80,
+        yMax: 80,
         borderColor: "#2a655f",
         borderWidth: 2,
         borderDash: [6, 6],
         label: {
-          content: "Nivel de Excelencia (>=8.5)",
+          content: "Nivel Satisfactorio (>=80%)",
           display: true,
           position: "end",
-          color: "#2a655f",
+          color: "white",
           font: { weight: "bold" },
         },
       },
       alertLine: {
         type: "line",
-        yMin: 7,
-        yMax: 7,
+        yMin: 50,
+        yMax: 50,
         borderColor: "#E74C3C",
         borderWidth: 2,
         borderDash: [6, 6],
         label: {
-          content: "Advertencia (<7.0)",
+          content: "Advertencia (<50%)",
           display: true,
           position: "end",
-          color: "#E74C3C",
+          color: "white",
           font: { weight: "bold" },
         },
       },
     }
+
+
 
     chartInstance.current = new Chart(ctx!, {
       type: "bar",
@@ -392,6 +401,7 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           },
         ],
       },
+      plugins: [ChartDataLabels], // Register the plugin locally for this chart
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -399,30 +409,37 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         scales: {
           y: {
             beginAtZero: true,
-            max: 10,
-            ticks: { stepSize: 1, color: "#666" },
-            title: { display: true, text: "Puntaje Promedio (1-10)", color: "#444" },
+            max: 100,
+            ticks: { stepSize: 10, color: "#666", callback: (value: any) => `${value}%` },
+            title: { display: true, text: "% Satisfacción (Muy Buena + Buena)", color: "#444" },
             grid: { color: "#EBEBEB", drawBorder: false },
           },
           x: { ticks: { color: "#444" }, grid: { display: false } },
         },
         plugins: {
           legend: { display: false },
+          datalabels: { // Configuration for the plugin
+            color: 'white',
+            font: {
+              weight: 'bold'
+            },
+            formatter: (value) => value.toFixed(1) // Optional: format if needed
+          },
           title: {
             display: true,
-            text: "Índice de Satisfacción por Área (Promedio General)",
+            text: "Satisfacción por Área (% Muy Buena + Buena)",
             font: { size: 16, weight: "bold" },
             color: "#2A655F",
           },
           tooltip: {
             callbacks: {
               title: (context) => context[0].label,
-              label: (context) => `Puntaje: ${context.formattedValue} / 10`,
+              label: (context) => `Satisfacción: ${context.formattedValue}%`,
               afterLabel: (context) => {
                 const score = context.parsed.y
                 if (score === null || score === undefined) return ""
-                if (score >= 8.5) return "Estado: EXCELENCIA (Alto)"
-                if (score >= 7) return "Estado: ALERTA (Mejora Requerida)"
+                if (score >= 80) return "Estado: SATISFECHO (Alto)"
+                if (score >= 50) return "Estado: ALERTA (Mejora Requerida)"
                 return "Estado: CRÍTICO (Bajo)"
               },
             },
@@ -460,9 +477,7 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     const isGlobalMetric = title.includes("SATISFACCIÓN")
     let valueClass = ""
     if (isGlobalMetric && typeof value === "number") {
-      if (value >= 8.5) valueClass = "high-score"
-      else if (value >= 7) valueClass = "medium-score"
-      else valueClass = "low-score"
+      valueClass = "high-score"
     }
 
     return (
@@ -477,9 +492,9 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             >
               {displayValue}
             </p>
-            {title.includes("SATISFACCIÓN GLOBAL") && !metrics.isLoading && !metrics.error && (
-              <div className={`resumen-status-badge ${metrics.isOverallSatisfied ? "satisfied" : "unsatisfied"}`} style={{ fontSize: "0.8rem", padding: "4px 8px", marginTop: "5px" }}>
-                {metrics.isOverallSatisfied ? "✓ SATISFECHO" : "✗ INSATISFECHO"}
+            {title.includes("SATISFACCIÓN") && !metrics.isLoading && !metrics.error && (
+              <div className="resumen-status-badge satisfied" style={{ fontSize: "0.8rem", padding: "4px 8px", marginTop: "5px" }}>
+                ✓ SATISFECHO
               </div>
             )}
           </div>
@@ -500,7 +515,7 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       <div className="insights-card">
         <div className="insights-header">
           <Lightbulb size={24} color="#2A655F" strokeWidth={2.5} />
-          <h3 className="insights-title">Análisis Inteligente</h3>
+          <h3 className="insights-title">Análisis</h3>
         </div>
         <div className="insights-content">
           {insights.map((insight, index) => (
@@ -510,6 +525,22 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             </div>
           ))}
         </div>
+      </div>
+    )
+  }
+
+  const NewSurveyCard: React.FC = () => {
+    return (
+      <div 
+        className="insights-card" 
+        style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', cursor: 'pointer', backgroundColor: '#e6f2f0', border: '2px dashed #2A655F', minHeight: '200px', height: '100%' }} 
+        onClick={() => setShowSurveyForm(true)}
+      >
+        <FileText size={48} color="#2A655F" style={{ marginBottom: '15px' }} />
+        <h3 style={{ color: '#2A655F', margin: '0', fontSize: '1.2rem' }}>NUEVA ENCUESTA</h3>
+        <p style={{ color: '#444', marginTop: '10px', textAlign: 'center', fontSize: '0.9rem' }}>
+          Haga clic aquí para registrar una nueva encuesta manualmente
+        </p>
       </div>
     )
   }
@@ -524,10 +555,9 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       <header className="dashboard-header">
         <div className="header-top-bar">
           <div className="header-logo-container">
-            <img src="/logo_flecha_roja.png" alt="Logo Flecha Roja" className="header-logo" />
           </div>
 
-          <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE FLECHA ROJA</h1>
+          <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE</h1>
 
           <button onClick={onLogout} className="btn-logout">
             Cerrar Sesión
@@ -550,16 +580,16 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       <main className="dashboard-main-content">
         <div className="welcome-box">
           <h2 className="welcome-title">Panel de Control</h2>
-          <p className="welcome-subtitle">Bienvenido al Sistema de Satisfaccion al Cliente Flecha Roja</p>
+          <p className="welcome-subtitle">Bienvenido al Sistema de Satisfaccion al Cliente</p>
         </div>
 
         {isMainDashboardRoute ? (
           <div className="main-layout-grid-extended">
             <div className="sidebar-metrics">
               <MetricCard
-                title="SATISFACCIÓN GLOBAL"
+                title="SATISFACCIÓN"
                 value={`${metrics.overallSatisfiedPercentage.toFixed(1)}%`}
-                subtext="Porcentaje Ponderado de Satisfacción"
+                subtext="Satisfechos"
                 icon={<Star size={40} color="#F9A825" strokeWidth={2.5} />}
               />
 
@@ -577,24 +607,19 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                 icon={<CheckCircle size={40} color="#27AE60" strokeWidth={2.5} />}
               />
 
-              <MetricCard
-                title="ENCUESTAS INVALIDADAS"
-                value={metrics.encuestasInvalidadas}
-                subtext="Encuestas Rechazadas"
-                icon={<XCircle size={40} color="#E74C3C" strokeWidth={2.5} />}
-              />
+
             </div>
 
             <div className="chart-and-insights-container">
-              <div className="chart-container-wrapper">
+              <div className="chart-container-wrapper" style={{ height: "100%" }}>
                 <div className="chart-area">
                   {metrics.isLoading ? (
                     <p className="loading-state">Cargando datos del gráfico...</p>
                   ) : metrics.error ? (
                     <p className="error-state">Error al cargar la gráfica: {metrics.error}</p>
                   ) : metrics.data && metrics.data.length > 0 ? (
-                    <div className="chart-wrapper">
-                      <div style={{ height: "280px" }}>
+                    <div className="chart-wrapper" style={{ height: "100%", display: "flex", alignItems: "center" }}>
+                      <div style={{ height: "280px", width: "100%" }}>
                         <canvas ref={chartRef} id="satisfactionChart"></canvas>
                       </div>
                     </div>
@@ -604,11 +629,29 @@ const Dashboard: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                 </div>
               </div>
 
-              <InsightsCard />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>
+                <NewSurveyCard />
+                <InsightsCard />
+              </div>
             </div>
           </div>
         ) : null}
       </main>
+
+      {/* Modal de Nueva Encuesta */}
+      {showSurveyForm && (
+        <FormularioEncuesta 
+          onClose={() => setShowSurveyForm(false)} 
+          onSuccess={() => {
+            // Recargar datos después de 1.5s
+            if (isMainDashboardRoute) {
+              setTimeout(() => {
+                window.location.reload();
+              }, 1500);
+            }
+          }} 
+        />
+      )}
     </div>
   )
 }

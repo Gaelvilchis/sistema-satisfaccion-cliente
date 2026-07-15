@@ -9,7 +9,7 @@ import axios from "axios"
 // =================================================================
 // 1. CONFIGURACIÓN DE API
 // =================================================================
-const API_SURVEYS_ENDPOINT = "https://flecha-roja-satisfaccion.onrender.com/api/analysis/general"
+const API_SURVEYS_ENDPOINT = "http://localhost:3000/api/analysis/general"
 
 // =================================================================
 // 2. INTERFACES Y TIPOS
@@ -77,17 +77,12 @@ const SATISFACTION_COLORS: { [key: string]: string } = {
 const COLOR_SATISFECHO = PRIMARY_COLOR
 const COLOR_INSATISFECHO = CHART_COLOR_2
 
-const DEFAULT_WEIGHTS: { [key: string]: number } = {
-  "Muy Buena": 3,
-  Buena: 2,
-  Regular: 1,
-  Mala: 0,
-  "Muy Mala": 0,
-}
+// Binary satisfaction: "Muy Buena" and "Buena" = SATISFIED, rest = UNSATISFIED
+const SATISFIED_RATINGS = ["Muy Buena", "Buena"]
 
 const DEFAULT_TERMINALES = [
   "Acambay", "Atlacomulco", "Cadereyta", "Chalma", "Cuernavaca", "El Yaqui",
-  "Ixtlahuaca", "Ixtapan de la Sal", "Mexico Poniente", "Mexico Norte",
+  "Ixtlahuaca", "Ixtapan de la Sal", "México Poniente", "México Poniente Zona Sur", "México Norte",
   "Naucalpan", "Querétaro", "San Juan del Rio", "Taxco", "Tenancingo",
   "Tepotzotlán", "Tenango", "Temoaya", "Toluca", "Santiago Tianguistengo",
   "San Mateo Atenco", "Xalatlaco",
@@ -126,12 +121,6 @@ const RATING_QUESTIONS: QuestionConfig[] = [
     title: "6. ¿Cómo considera la seguridad en su viaje? (conducción)",
     description: "Percepción de seguridad en la conducción y estado del vehículo.",
   },
-  {
-    id: "Q6",
-    key: "cumplioExpectativas",
-    title: "7. ¿Se cumplió con sus expectativas de inicio de viaje?",
-    description: "Mide si el servicio cumplió con lo esperado por el cliente.",
-  },
 ]
 
 // =================================================================
@@ -151,7 +140,7 @@ const SatisfactionPieChart: React.FC<{
   const data = [
     { name: "Satisfecho", value: satisfiedPercentage, color: COLOR_SATISFECHO },
     { name: "Insatisfecho", value: unsatisfiedPercentage, color: COLOR_INSATISFECHO },
-  ].filter((item) => item.value > 0)
+  ]
 
   let currentAngle = 0
   const center = size / 2
@@ -363,7 +352,7 @@ const TerminalCard: React.FC<{
   faltantes: number
   onClick: () => void
 }> = ({ terminal, encuestas, satisfaccion, meta, faltantes, onClick }) => {
-  const isSatisfied = satisfaccion >= 80
+  const isSatisfied = satisfaccion > 50
   const progreso = meta > 0 ? Math.min((encuestas / meta) * 100, 100) : 0
 
   return (
@@ -512,12 +501,11 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
     fetchSurveys()
   }, [fetchSurveys])
 
-  const processTerminalData = useCallback((surveys: Survey[], terminal: string, weights: { [key: string]: number }) => {
+  const processTerminalData = useCallback((surveys: Survey[], terminal: string) => {
     const terminalSurveys = surveys.filter(
       (s) => s.origenViaje === terminal && s.validado !== "ELIMINADO" && s.validado !== "ELIMINADO_Y_BORRAR"
     )
     const totalEncuestas = terminalSurveys.length
-    const maxWeight = Math.max(...Object.values(weights))
 
     const questionSummaries: QuestionSummary[] = RATING_QUESTIONS.map((q) => {
       const distribution: { [calif: string]: RatingDistribution } = {}
@@ -525,49 +513,51 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
         distribution[calif] = { value: 0, color: SATISFACTION_COLORS[calif] }
       })
 
-      let totalWeightedScore = 0
       let totalResponses = 0
 
       terminalSurveys.forEach((s) => {
         const calif = s[q.key] as string
         if (calif && distribution[calif]) {
           distribution[calif].value += 1
-          totalWeightedScore += weights[calif] || 0
           totalResponses += 1
         }
       })
 
-      const maxPossible = totalResponses * maxWeight
-      const satisfiedPercentage = maxPossible > 0 ? (totalWeightedScore / maxPossible) * 100 : 0
+      // Binary satisfaction: Muy Buena + Buena = Satisfied
+      const satisfiedCount = distribution["Muy Buena"].value + distribution["Buena"].value
+      const unsatisfiedCount = distribution["Regular"].value + distribution["Mala"].value + distribution["Muy Mala"].value
+      const satisfiedPercentage = totalResponses > 0 ? (satisfiedCount / totalResponses) * 100 : 0
 
       return {
         questionKey: q.key,
         title: q.title,
         description: q.description,
         totalResponses,
-        satisfiedCount: distribution["Muy Buena"].value + distribution["Buena"].value,
-        unsatisfiedCount: distribution["Regular"].value + distribution["Mala"].value + distribution["Muy Mala"].value,
+        satisfiedCount,
+        unsatisfiedCount,
         satisfiedPercentage,
         unsatisfiedPercentage: 100 - satisfiedPercentage,
-        isSatisfied: satisfiedPercentage >= 80,
+        isSatisfied: satisfiedPercentage > 50,
         distribution,
       }
     })
 
-    let totalWeightedScoreAll = 0
+    // Overall binary satisfaction
+    let totalSatisfiedAll = 0
     let totalResponsesAll = 0
     terminalSurveys.forEach((survey) => {
       RATING_QUESTIONS.forEach((q) => {
         const calif = survey[q.key] as string
-        if (calif && weights[calif] !== undefined) {
-          totalWeightedScoreAll += weights[calif]
+        if (calif && SATISFACTION_ORDER.includes(calif)) {
           totalResponsesAll += 1
+          if (SATISFIED_RATINGS.includes(calif)) {
+            totalSatisfiedAll += 1
+          }
         }
       })
     })
 
-    const maxScaleAll = totalResponsesAll * maxWeight
-    const overallSatisfied = maxScaleAll > 0 ? (totalWeightedScoreAll / maxScaleAll) * 100 : 0
+    const overallSatisfied = totalResponsesAll > 0 ? (totalSatisfiedAll / totalResponsesAll) * 100 : 0
 
     const metaTerminal = getMetaTerminal()
     return {
@@ -577,13 +567,13 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
       questionSummaries,
       overallSatisfiedPercentage: overallSatisfied,
       overallUnsatisfiedPercentage: 100 - overallSatisfied,
-      isOverallSatisfied: overallSatisfied >= 80,
+      isOverallSatisfied: overallSatisfied > 50,
     }
   }, [RATING_QUESTIONS])
 
   // Calcular datos para todas las terminales
   const terminalStats = DEFAULT_TERMINALES.map((terminal: string) => {
-    const data = processTerminalData(surveys, terminal, DEFAULT_WEIGHTS)
+    const data = processTerminalData(surveys, terminal)
     return {
       terminal,
       ...data,
@@ -592,7 +582,7 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
 
   // Datos de la terminal seleccionada
   const selectedTerminalData = selectedTerminal
-    ? processTerminalData(surveys, selectedTerminal, DEFAULT_WEIGHTS)
+    ? processTerminalData(surveys, selectedTerminal)
     : null
 
   // Encuestas de la terminal seleccionada
@@ -609,23 +599,23 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
   const terminalesSatisfechas = terminalStats.filter((stat: any) => stat.totalEncuestas > 0 && stat.isOverallSatisfied).length
   const terminalesInsatisfechas = terminalStats.filter((stat: any) => stat.totalEncuestas > 0 && !stat.isOverallSatisfied).length
 
-  // Calcular promedio global basado en encuestas reales (como en Resumen.tsx)
-  let totalWeightedGlobal = 0
+  // Calcular promedio global basado en encuestas reales (binary satisfaction)
+  let totalSatisfiedGlobal = 0
   let totalResponsesGlobal = 0
-  const maxWeight = Math.max(...Object.values(DEFAULT_WEIGHTS))
 
   validSurveys.forEach((s) => {
     RATING_QUESTIONS.forEach((q) => {
       const calif = s[q.key] as string
-      if (calif && DEFAULT_WEIGHTS[calif] !== undefined) {
-        totalWeightedGlobal += DEFAULT_WEIGHTS[calif]
+      if (calif && SATISFACTION_ORDER.includes(calif)) {
         totalResponsesGlobal += 1
+        if (SATISFIED_RATINGS.includes(calif)) {
+          totalSatisfiedGlobal += 1
+        }
       }
     })
   })
 
-  const maxPossibleGlobal = totalResponsesGlobal * maxWeight
-  const promedioSatisfaccionGeneral = maxPossibleGlobal > 0 ? (totalWeightedGlobal / maxPossibleGlobal) * 100 : 0
+  const promedioSatisfaccionGeneral = totalResponsesGlobal > 0 ? (totalSatisfiedGlobal / totalResponsesGlobal) * 100 : 0
 
   // Renderizar vista de selección de terminales
   const renderTerminalSelection = () => (
@@ -653,7 +643,7 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
         </div>
         <div className="general-stat-divider" />
         <div className="general-stat-item">
-          <span className={`general-stat-value ${promedioSatisfaccionGeneral >= 80 ? 'positive' : 'negative'}`}>
+          <span className={`general-stat-value ${promedioSatisfaccionGeneral > 50 ? 'positive' : 'negative'}`}>
             {promedioSatisfaccionGeneral.toFixed(1)}%
           </span>
           <span className="general-stat-label">Promedio Satisfacción</span>
@@ -736,11 +726,11 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
               </div>
             </div>
             <div className="kpi-card-modern">
-              <div className={`kpi-icon-wrapper ${selectedTerminalData.overallSatisfiedPercentage >= 80 ? 'green' : 'orange'}`}>
+              <div className={`kpi-icon-wrapper ${selectedTerminalData.overallSatisfiedPercentage > 50 ? 'green' : 'orange'}`}>
                 <span className="kpi-icon">&#128200;</span>
               </div>
               <div className="kpi-content">
-                <div className={`kpi-value-modern ${selectedTerminalData.overallSatisfiedPercentage >= 80 ? "positive" : "negative"}`}>
+                <div className={`kpi-value-modern ${selectedTerminalData.overallSatisfiedPercentage > 50 ? "positive" : "negative"}`}>
                   {selectedTerminalData.overallSatisfiedPercentage.toFixed(1)}%
                 </div>
                 <div className="kpi-label-modern">Satisfaccion General</div>
@@ -984,9 +974,8 @@ const Presentacion: React.FC<PresentacionProps> = ({ onLogout }) => {
       <header className="presentacion-header">
         <div className="header-top-bar">
           <div className="header-logo-container">
-            <img src="/logo_flecha_roja.png" alt="Logo Flecha Roja" className="header-logo" />
           </div>
-          <h1 className="header-title-main">SISTEMA DE SATISFACCIÓN AL CLIENTE - FLECHA ROJA</h1>
+          <h1 className="header-title-main">SISTEMA DE SATISFACCIÓN AL CLIENTE</h1>
           <button onClick={onLogout} className="btn-logout">
             Cerrar Sesión
           </button>

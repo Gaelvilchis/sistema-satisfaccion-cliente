@@ -4,7 +4,7 @@ import { useState } from "react"
 import "./Login.css"
 
 // URL de tu API de Render
-const API_BASE_URL = "https://flecha-roja-satisfaccion.onrender.com"
+const API_BASE_URL = "http://localhost:3000"
 
 function Login({ onLoginSuccess }) {
   const [username, setUsername] = useState("")
@@ -165,20 +165,13 @@ function Login({ onLoginSuccess }) {
     <div className="login-container">
       {/* INICIO: Header Superior (Logo Fuera de la Caja) */}
       <div className="main-header">
-        <img src="/logo_flecha_roja.png" alt="Logo Flecha Roja" />
       </div>
       {/* FIN: Header Superior */}
 
       <div className="login-box">
-        {/* Logo dentro de la caja si es necesario, si no, usa solo el título */}
-        {/* <img 
-                    src="/logo_flecha_roja.png" 
-                    alt="Logo Flecha Roja" 
-                    className="logo-box-img"
-                /> */}
 
         <p className="subtitle">SISTEMA DE SATISFACCIÓN AL CLIENTE</p>
-        <p className="welcome">Bienvenido al sistema de satisfacción del cliente Flecha Roja</p>
+        <p className="welcome">Bienvenido al sistema de satisfacción del cliente</p>
 
         <form onSubmit={handleLogin}>
           <div className="form-group">

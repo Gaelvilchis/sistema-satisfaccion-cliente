@@ -32,8 +32,8 @@ const tabRoutes: { [key: string]: string } = {
   BIMESTRES: "/dashboard/periodos",
 }
 
-const API_ENCUESTAS_URL = "https://flecha-roja-satisfaccion.onrender.com/api/dashboard/encuestas"
-const API_PERIODOS_URL = "https://flecha-roja-satisfaccion.onrender.com/api/periodos"
+const API_ENCUESTAS_URL = "http://localhost:3000/api/dashboard/encuestas"
+const API_PERIODOS_URL = "http://localhost:3000/api/periodos"
 
 // Colores
 const PRIMARY_COLOR = "#2a655f"
@@ -41,14 +41,8 @@ const CHART_COLOR_2 = "#90d3d3"
 const COLOR_SATISFECHO = PRIMARY_COLOR
 const COLOR_INSATISFECHO = CHART_COLOR_2
 
-// Ponderación por defecto (igual que en Resumen)
-const DEFAULT_WEIGHTS: { [key: string]: number } = {
-  "Muy Buena": 3,
-  Buena: 2,
-  Regular: 1,
-  Mala: 0,
-  "Muy Mala": 0,
-}
+// Binary satisfaction: "Muy Buena" and "Buena" = SATISFIED, rest = UNSATISFIED
+const SATISFIED_RATINGS = ["Muy Buena", "Buena"]
 
 const RATING_KEYS = [
   "califExperienciaCompra",
@@ -99,51 +93,51 @@ interface Periodo {
   createdAt: string
 }
 
-// Función para calcular el porcentaje de satisfacción de un bimestre
-const calcularSatisfaccionBimestre = (encuestas: Survey[], weights: { [key: string]: number }): number => {
+// Función para calcular el porcentaje de satisfacción de un bimestre (binario)
+const calcularSatisfaccionBimestre = (encuestas: Survey[]): number => {
   const validSurveys = encuestas.filter((s) => s.validado !== "ELIMINADO" && s.validado !== "ELIMINADO_Y_BORRAR")
 
   if (validSurveys.length === 0) return 0
 
-  const maxWeight = Math.max(...Object.values(weights))
-  let totalWeightedScore = 0
+  let totalSatisfied = 0
   let totalResponses = 0
 
   validSurveys.forEach((survey) => {
     RATING_KEYS.forEach((key) => {
       const calif = (survey as any)[key] as string
-      if (calif && weights[calif] !== undefined) {
-        totalWeightedScore += weights[calif]
+      if (calif) {
         totalResponses += 1
+        if (SATISFIED_RATINGS.includes(calif)) {
+          totalSatisfied += 1
+        }
       }
     })
   })
 
-  const maxPossibleScore = totalResponses * maxWeight
-  return maxPossibleScore > 0 ? (totalWeightedScore / maxPossibleScore) * 100 : 0
+  return totalResponses > 0 ? (totalSatisfied / totalResponses) * 100 : 0
 }
 
 const calcularSatisfaccionPorCategoria = (
   encuestas: Survey[],
-  weights: { [key: string]: number },
 ): { [key: string]: number } => {
   const validSurveys = encuestas.filter((s) => s.validado !== "ELIMINADO" && s.validado !== "ELIMINADO_Y_BORRAR")
-  const maxWeight = Math.max(...Object.values(weights))
   const resultados: { [key: string]: number } = {}
 
   RATING_KEYS.forEach((key) => {
-    let totalScore = 0
+    let satisfiedCount = 0
     let count = 0
 
     validSurveys.forEach((survey) => {
       const calif = (survey as any)[key] as string
-      if (calif && weights[calif] !== undefined) {
-        totalScore += weights[calif]
+      if (calif) {
         count += 1
+        if (SATISFIED_RATINGS.includes(calif)) {
+          satisfiedCount += 1
+        }
       }
     })
 
-    resultados[key] = count > 0 ? (totalScore / (count * maxWeight)) * 100 : 0
+    resultados[key] = count > 0 ? (satisfiedCount / count) * 100 : 0
   })
 
   return resultados
@@ -189,37 +183,21 @@ const obtenerAnalisisInteligente = (
 } => {
   const analisis = obtenerMejorYPeorCategoria(categorias)
 
-  // Determinar nivel general
+  // Determinar mensaje basado en satisfacción general
   let nivel: "excelente" | "bueno" | "regular" | "necesitaMejora"
   if (satisfaccionGeneral >= 90) nivel = "excelente"
-  else if (satisfaccionGeneral >= 80) nivel = "bueno"
-  else if (satisfaccionGeneral >= 60) nivel = "regular"
+  else if (satisfaccionGeneral >= 60) nivel = "bueno"
+  else if (satisfaccionGeneral >= 30) nivel = "regular"
   else nivel = "necesitaMejora"
 
   // Si todas las categorías son iguales
   if (analisis.todasIguales) {
     const valorUniforme = analisis.mejor?.value || 0
-    if (valorUniforme >= 90) {
-      return {
-        puntoFuerte: "Todas las áreas con excelente desempeño",
-        areaMejora: "Sin áreas críticas identificadas",
-        mensaje: `Desempeño uniforme y excelente (${valorUniforme.toFixed(1)}%) en todas las categorías.`,
-        nivel,
-      }
-    } else if (valorUniforme >= 80) {
-      return {
-        puntoFuerte: "Desempeño consistente en todas las áreas",
-        areaMejora: "Oportunidad de mejora general",
-        mensaje: `Desempeño uniforme (${valorUniforme.toFixed(1)}%) - Se recomienda mejorar todas las áreas proporcionalmente.`,
-        nivel,
-      }
-    } else {
-      return {
-        puntoFuerte: "Consistencia en el servicio",
-        areaMejora: "Todas las áreas requieren atención",
-        mensaje: `Desempeño uniforme bajo (${valorUniforme.toFixed(1)}%) - Se necesita un plan de mejora integral.`,
-        nivel,
-      }
+    return {
+      puntoFuerte: "Desempeño uniforme",
+      areaMejora: "Mantenimiento general",
+      mensaje: `Desempeño consistente (${valorUniforme.toFixed(1)}%) en todas las áreas.`,
+      nivel,
     }
   }
 
@@ -233,12 +211,10 @@ const obtenerAnalisisInteligente = (
   let mensaje = ""
   if (analisis.mejor && analisis.peor) {
     const diferencia = analisis.mejor.value - analisis.peor.value
-    if (diferencia > 20) {
-      mensaje = `Existe una brecha significativa de ${diferencia.toFixed(1)}% entre las áreas. Se recomienda enfocarse en mejorar ${RATING_LABELS[analisis.peor.key]}.`
-    } else if (diferencia > 10) {
-      mensaje = `Diferencia moderada entre áreas. ${RATING_LABELS[analisis.mejor.key]} destaca positivamente.`
+    if (diferencia > 15) {
+      mensaje = `Se observa una oportunidad de crecimiento en ${RATING_LABELS[analisis.peor.key]}.`
     } else {
-      mensaje = `Desempeño balanceado con pequeñas variaciones entre categorías.`
+      mensaje = `Desempeño balanceado entre categorías.`
     }
   }
 
@@ -284,10 +260,6 @@ const SatisfactionPieChart: React.FC<{
               <span className="pie-legend-color" style={{ backgroundColor: COLOR_SATISFECHO }}></span>
               <span>Satisfecho: 100.0%</span>
             </div>
-            <div className="pie-legend-item">
-              <span className="pie-legend-color" style={{ backgroundColor: COLOR_INSATISFECHO }}></span>
-              <span>Insatisfecho: 0.0%</span>
-            </div>
           </div>
         )}
       </div>
@@ -316,10 +288,6 @@ const SatisfactionPieChart: React.FC<{
             <div className="pie-legend-item">
               <span className="pie-legend-color" style={{ backgroundColor: COLOR_SATISFECHO }}></span>
               <span>Satisfecho: 0.0%</span>
-            </div>
-            <div className="pie-legend-item">
-              <span className="pie-legend-color" style={{ backgroundColor: COLOR_INSATISFECHO }}></span>
-              <span>Insatisfecho: 100.0%</span>
             </div>
           </div>
         )}
@@ -389,10 +357,6 @@ const SatisfactionPieChart: React.FC<{
           <div className="pie-legend-item">
             <span className="pie-legend-color" style={{ backgroundColor: COLOR_SATISFECHO }}></span>
             <span>Satisfecho: {satisfiedPercentage.toFixed(1)}%</span>
-          </div>
-          <div className="pie-legend-item">
-            <span className="pie-legend-color" style={{ backgroundColor: COLOR_INSATISFECHO }}></span>
-            <span>Insatisfecho: {unsatisfiedPercentage.toFixed(1)}%</span>
           </div>
         </div>
       )}
@@ -551,7 +515,6 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const [showComparacionModal, setShowComparacionModal] = useState(false)
   const [bimestre1Id, setBimestre1Id] = useState<string>("")
   const [bimestre2Id, setBimestre2Id] = useState<string>("")
-  const [weights] = useState<{ [key: string]: number }>(DEFAULT_WEIGHTS)
 
   const [showResumenRapidoModal, setShowResumenRapidoModal] = useState(false)
   const [periodoResumen, setPeriodoResumen] = useState<Periodo | null>(null)
@@ -632,6 +595,10 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const verificarSolapamiento = (inicio: string, fin: string, idExcluir?: string): boolean => {
     const fechaInicioNueva = new Date(inicio)
     const fechaFinNueva = new Date(fin)
+
+    if (periodos.length === 0) return false
+    if (isNaN(fechaInicioNueva.getTime()) || isNaN(fechaFinNueva.getTime())) return false
+
     return periodos.some((periodo) => {
       if (idExcluir && periodo.id === idExcluir) return false
       const fechaInicioPeriodo = new Date(periodo.fechaInicio)
@@ -879,23 +846,23 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const bimestre1 = periodos.find((p) => p.id === bimestre1Id)
   const bimestre2 = periodos.find((p) => p.id === bimestre2Id)
 
-  const satisfaccion1 = bimestre1 ? calcularSatisfaccionBimestre(bimestre1.encuestas, weights) : 0
-  const satisfaccion2 = bimestre2 ? calcularSatisfaccionBimestre(bimestre2.encuestas, weights) : 0
+  const satisfaccion1 = bimestre1 ? calcularSatisfaccionBimestre(bimestre1.encuestas) : 0
+  const satisfaccion2 = bimestre2 ? calcularSatisfaccionBimestre(bimestre2.encuestas) : 0
 
-  const categorias1 = bimestre1 ? calcularSatisfaccionPorCategoria(bimestre1.encuestas, weights) : {}
-  const categorias2 = bimestre2 ? calcularSatisfaccionPorCategoria(bimestre2.encuestas, weights) : {}
+  const categorias1 = bimestre1 ? calcularSatisfaccionPorCategoria(bimestre1.encuestas) : {}
+  const categorias2 = bimestre2 ? calcularSatisfaccionPorCategoria(bimestre2.encuestas) : {}
 
   const analisis1 = bimestre1 ? obtenerAnalisisInteligente(bimestre1.encuestas, categorias1, satisfaccion1) : null
   const analisis2 = bimestre2 ? obtenerAnalisisInteligente(bimestre2.encuestas, categorias2, satisfaccion2) : null
 
-  const satisfaccionResumen = periodoResumen ? calcularSatisfaccionBimestre(periodoResumen.encuestas, weights) : 0
-  const categoriasResumen = periodoResumen ? calcularSatisfaccionPorCategoria(periodoResumen.encuestas, weights) : {}
+  const satisfaccionResumen = periodoResumen ? calcularSatisfaccionBimestre(periodoResumen.encuestas) : 0
+  const categoriasResumen = periodoResumen ? calcularSatisfaccionPorCategoria(periodoResumen.encuestas) : {}
   const analisisResumen = periodoResumen
     ? obtenerAnalisisInteligente(periodoResumen.encuestas, categoriasResumen, satisfaccionResumen)
     : null
 
   const renderMiniCategoryBars = (periodo: Periodo) => {
-    const categorias = calcularSatisfaccionPorCategoria(periodo.encuestas, weights)
+    const categorias = calcularSatisfaccionPorCategoria(periodo.encuestas)
     const entries = Object.entries(categorias)
 
     // Ordenar por valor descendente y tomar las top 3
@@ -911,7 +878,7 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                 className="mini-bar-fill"
                 style={{
                   width: `${value}%`,
-                  backgroundColor: value >= 80 ? PRIMARY_COLOR : value >= 60 ? "#f0ad4e" : "#dc3545",
+                  backgroundColor: value > 50 ? PRIMARY_COLOR : value >= 30 ? "#f0ad4e" : "#dc3545",
                 }}
               />
             </div>
@@ -925,13 +892,13 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const getQuickInsight = (
     periodo: Periodo,
   ): { icon: string; text: string; type: "success" | "warning" | "danger" } => {
-    const categorias = calcularSatisfaccionPorCategoria(periodo.encuestas, weights)
+    const categorias = calcularSatisfaccionPorCategoria(periodo.encuestas)
     const analisis = obtenerMejorYPeorCategoria(categorias)
-    const satisfaccion = calcularSatisfaccionBimestre(periodo.encuestas, weights)
+    const satisfaccion = calcularSatisfaccionBimestre(periodo.encuestas)
 
     if (satisfaccion >= 90) {
       return { icon: "★", text: "Excelente desempeño general", type: "success" }
-    } else if (satisfaccion >= 80) {
+    } else if (satisfaccion >= 60) {
       if (analisis.peor && analisis.peor.value < 70) {
         return { icon: "!", text: `Mejorar: ${RATING_LABELS[analisis.peor.key]?.split(" ")[0]}`, type: "warning" }
       }
@@ -952,9 +919,8 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       <header className="dashboard-header">
         <div className="header-top-bar">
           <div className="header-logo-container">
-            <img src="/logo_flecha_roja.png" alt="Logo" className="header-logo" />
           </div>
-          <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE FLECHA ROJA</h1>
+          <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE</h1>
           <a href="/" className="btn-navigate">
             <i className="fas fa-home"></i>
             Regresar al inicio
@@ -1021,8 +987,8 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           ) : (
             <div className="periodos-grid">
               {periodos.map((periodo) => {
-                const satisfaccionPeriodo = calcularSatisfaccionBimestre(periodo.encuestas, weights)
-                const isSatisfecho = satisfaccionPeriodo >= 80
+                const satisfaccionPeriodo = calcularSatisfaccionBimestre(periodo.encuestas)
+                const isSatisfecho = satisfaccionPeriodo > 50
                 const validSurveys = periodo.encuestas.filter(
                   (s) => s.validado !== "ELIMINADO" && s.validado !== "ELIMINADO_Y_BORRAR",
                 )
@@ -1110,15 +1076,9 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                       {/* Badge de satisfacción e insight */}
                       {periodo.encuestas.length > 0 && (
                         <div className="periodo-status-section">
-                          <div className={`periodo-satisfaction-badge ${isSatisfecho ? "satisfied" : "unsatisfied"}`}>
-                            {isSatisfecho ? "✓ SATISFECHO" : "✗ INSATISFECHO"} ({satisfaccionPeriodo.toFixed(1)}%)
+                          <div className="periodo-satisfaction-badge satisfied">
+                            Satisfacción: {satisfaccionPeriodo.toFixed(1)}%
                           </div>
-                          {quickInsight && (
-                            <div className={`periodo-quick-insight insight-${quickInsight.type}`}>
-                              <span className="insight-icon">{quickInsight.icon}</span>
-                              <span className="insight-text">{quickInsight.text}</span>
-                            </div>
-                          )}
                         </div>
                       )}
                     </div>
@@ -1593,8 +1553,8 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                     </p>
                     <p className="comparacion-encuestas">{bimestre1.encuestas.length} encuestas</p>
                     <SatisfactionPieChart satisfiedPercentage={satisfaccion1} size={220} />
-                    <div className={`comparacion-badge ${satisfaccion1 >= 80 ? "satisfied" : "unsatisfied"}`}>
-                      {satisfaccion1 >= 80 ? "✓ SATISFECHO" : "✗ INSATISFECHO"} ({satisfaccion1.toFixed(1)}%)
+                    <div className={`comparacion-badge ${satisfaccion1 > 50 ? "satisfied" : "unsatisfied"}`}>
+                      Satisfacción: {satisfaccion1.toFixed(1)}%
                     </div>
                   </div>
 
@@ -1607,8 +1567,8 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                     </p>
                     <p className="comparacion-encuestas">{bimestre2.encuestas.length} encuestas</p>
                     <SatisfactionPieChart satisfiedPercentage={satisfaccion2} size={220} />
-                    <div className={`comparacion-badge ${satisfaccion2 >= 80 ? "satisfied" : "unsatisfied"}`}>
-                      {satisfaccion2 >= 80 ? "✓ SATISFECHO" : "✗ INSATISFECHO"} ({satisfaccion2.toFixed(1)}%)
+                    <div className={`comparacion-badge ${satisfaccion2 > 50 ? "satisfied" : "unsatisfied"}`}>
+                      Satisfacción: {satisfaccion2.toFixed(1)}%
                     </div>
                   </div>
                 </div>
@@ -1638,7 +1598,6 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                         {analisis1.nivel === "excelente" && "⭐ Excelente"}
                         {analisis1.nivel === "bueno" && "✓ Bueno"}
                         {analisis1.nivel === "regular" && "◐ Regular"}
-                        {analisis1.nivel === "necesitaMejora" && "⚠ Necesita mejora"}
                       </div>
                       <div className="analisis-item mejor">
                         <span className="analisis-icon">▲</span>
@@ -1662,7 +1621,6 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                         {analisis2.nivel === "excelente" && "⭐ Excelente"}
                         {analisis2.nivel === "bueno" && "✓ Bueno"}
                         {analisis2.nivel === "regular" && "◐ Regular"}
-                        {analisis2.nivel === "necesitaMejora" && "⚠ Necesita mejora"}
                       </div>
                       <div className="analisis-item mejor">
                         <span className="analisis-icon">▲</span>
@@ -1706,8 +1664,8 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
 
               <div className="resumen-rapido-grafica">
                 <SatisfactionPieChart satisfiedPercentage={satisfaccionResumen} size={250} />
-                <div className={`resumen-rapido-badge ${satisfaccionResumen >= 80 ? "satisfied" : "unsatisfied"}`}>
-                  {satisfaccionResumen >= 80 ? "✓ SATISFECHO" : "✗ INSATISFECHO"} ({satisfaccionResumen.toFixed(1)}%)
+                <div className={`resumen-rapido-badge ${satisfaccionResumen > 50 ? "satisfied" : "unsatisfied"}`}>
+                  Satisfacción: {satisfaccionResumen.toFixed(1)}%
                 </div>
               </div>
 
@@ -1717,7 +1675,6 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                   {analisisResumen.nivel === "excelente" && "⭐ Desempeño Excelente"}
                   {analisisResumen.nivel === "bueno" && "✓ Buen Desempeño"}
                   {analisisResumen.nivel === "regular" && "◐ Desempeño Regular"}
-                  {analisisResumen.nivel === "necesitaMejora" && "⚠ Necesita Mejora"}
                 </div>
 
                 <div className="resumen-rapido-items">
@@ -1756,7 +1713,7 @@ const Periodos: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                               className="categoria-barra"
                               style={{
                                 width: `${value}%`,
-                                backgroundColor: value >= 80 ? PRIMARY_COLOR : value >= 60 ? "#f0ad4e" : "#e74c3c",
+                                backgroundColor: value > 50 ? PRIMARY_COLOR : value >= 30 ? "#f0ad4e" : "#e74c3c",
                               }}
                             ></div>
                           </div>

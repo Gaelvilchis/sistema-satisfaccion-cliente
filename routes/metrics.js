@@ -11,7 +11,7 @@ router.get('/', async (req, res) => {
     const DB_NAME = 'flecha_roja_db'; 
     
     if (!client) {
-        return res.status(500).json({ message: 'Error: Cliente de MongoDB no inicializado.' });
+        return res.status(500).json({ message: 'Error: Cliente de base de datos no inicializado.' });
     }
     
     try {

@@ -14,7 +14,7 @@ import PeriodosPage from './pages/Periodos.tsx'; // <--- NUEVA IMPORTACIÓN DE P
 import PresentacionPage from './pages/Presentacion.tsx'; // <--- NUEVA IMPORTACIÓN DE PRESENTACIÓN
 
 // URL de tu API de Render para verificar el token
-const API_DATA_URL = 'https://flecha-roja-satisfaccion.onrender.com/api/data';
+const API_DATA_URL = 'http://localhost:3000/api/data';
 
 
 // =======================================================

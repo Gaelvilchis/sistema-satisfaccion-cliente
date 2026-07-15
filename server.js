@@ -3,7 +3,7 @@
 // El método dotenv fue removido para usar la configuración directa en el código.
 
 const express = require('express');
-const { MongoClient } = require('mongodb');
+const client = require('./localDb'); // Usar la base de datos local JSON
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 
@@ -22,7 +22,6 @@ const app = express();
 // *****************************************************************
 // *** CONFIGURACIÓN CRÍTICA DIRECTA ***
 // *****************************************************************
-const uri = "mongodb+srv://flecharojapracticas_db_user:AdminFlecha123@flecharoja-satisfaccion.ohop4mb.mongodb.net/?retryWrites=true&w=majority&appName=FlechaRoja-Satisfaccion-DB";
 const port = 3000;
 const USER_SECRET = "FlechaRoja_SATISFACCION-Key-R3d-s3cr3t-2025-Qh7gKx9zP5bYt1mJ";
 const DB_NAME = 'flecha_roja_db';
@@ -31,8 +30,6 @@ const USERS_COLLECTION = 'users';
 const DEFAULT_ADMIN_USER = "admin";
 const DEFAULT_ADMIN_PASS = "admin123";
 // *****************************************************************
-
-const client = new MongoClient(uri);
 
 // Middlewares Globales
 app.use(express.json());
@@ -189,7 +186,7 @@ app.post('/api/concentrados', injectDbMiddleware, async (req, res) => {
 async function runServer() {
     try {
         await client.connect();
-        console.log("Conexión inicial a MongoDB Atlas exitosa.");
+        console.log("Conexión a la base de datos local (JSON) exitosa.");
         app.locals.client = client;
 
         const database = client.db(DB_NAME);
@@ -282,7 +279,7 @@ async function runServer() {
         });
 
     } catch (err) {
-        console.error("ERROR FATAL: Fallo al conectar a MongoDB Atlas. Verifique la URI y el firewall.", err);
+        console.error("ERROR FATAL: Fallo al inicializar la base de datos local.", err);
         process.exit(1);
     }
 }

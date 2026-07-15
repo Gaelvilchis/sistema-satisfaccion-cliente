@@ -8,27 +8,23 @@ import { useNavigate, useLocation } from "react-router-dom" // Importación comp
 import axios from "axios"
 import { Pie, Bar } from "react-chartjs-2"
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title } from "chart.js"
+import ChartDataLabels from "chartjs-plugin-datalabels"
 
 import "./Analisis.css"
 
 // Registrar los elementos de Chart.js que vamos a usar
-ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title)
+ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, ChartDataLabels)
 
 // 🟢 CRÍTICO: ENDPOINT PÚBLICO para Análisis (No requiere token)
-const API_ANALYSIS_URL = "https://flecha-roja-satisfaccion.onrender.com/api/analysis/general"
+const API_ANALYSIS_URL = "http://localhost:3000/api/analysis/general"
 
 // --- Constantes de Diseño y Datos ---
 const PRIMARY_COLOR = "#2a655f"
 const SECONDARY_COLOR = "#1f4e4a"
 const RATING_OPTIONS = ["Muy Buena", "Buena", "Regular", "Mala", "Muy Mala"]
 
-const ANALYSIS_WEIGHTS: { [key: string]: number } = {
-  "Muy Buena": 3,
-  Buena: 2,
-  Regular: 1,
-  Mala: 0,
-  "Muy Mala": 0,
-}
+// Binary satisfaction: "Muy Buena" and "Buena" = SATISFIED, rest = UNSATISFIED
+const SATISFIED_RATINGS = ["Muy Buena", "Buena"]
 const TERMINALES = [
   "Acambay",
   "Atlacomulco",
@@ -39,6 +35,7 @@ const TERMINALES = [
   "Ixtlahuaca",
   "Ixtapan de la Sal",
   "Mexico Poniente",
+  "Mexico Poniente Zona Sur",
   "Mexico Norte",
   "Naucalpan",
   "Querétaro",
@@ -60,7 +57,6 @@ const QUESTION_MAP: { [key: string]: { key: string; title: string } } = {
   pregunta3: { key: "califComodidad", title: "4. ¿Cómo califica la comodidad a bordo?" },
   pregunta4: { key: "califLimpieza", title: "5.- ¿Cómo califica la limpieza a bordo?" },
   pregunta5: { key: "califSeguridad", title: "6. ¿Cómo considera la seguridad en su viaje? (conducción)" },
-  pregunta6: { key: "cumplioExpectativas", title: "7. ¿Se cumplió con sus expectativas de inicio de viaje?" },
 }
 
 // Interfaz mínima de la encuesta para el análisis
@@ -109,15 +105,12 @@ const DashboardMenu: React.FC<DashboardMenuProps> = () => {
   }
 
   // Define la URL de tu logo
-  const logoUrl = "/logo_flecha_roja.png"
 
   return (
     <header className="dashboard-header">
       {/* Barra superior del Header: Logo, Título y Botón de Navegación */}
       <div className="header-top-bar">
         <div className="header-logo-container">
-          {/* Reemplaza con tu logo */}
-          <img src={logoUrl || "/placeholder.svg"} alt="Logo" className="header-logo" />
         </div>
 
         {/* TÍTULO CENTRAL ENLAZADO */}
@@ -198,17 +191,14 @@ const generateSummary = (labels: string[], data: number[], percentages: number[]
   const topCategory = labels[maxIndex]
   const topPercentage = percentages[maxIndex]
 
-  // Cálculo basado en ponderación (3, 2, 1, 0, 0)
-  let totalWeightedScore = 0
-  labels.forEach((label, index) => {
-    totalWeightedScore += data[index] * (ANALYSIS_WEIGHTS[label] || 0)
-  })
+  // Binary satisfaction: Muy Buena + Buena = Satisfied
+  const satisfiedIndex = labels.findIndex(l => l === "Muy Buena")
+  const buenaIndex = labels.findIndex(l => l === "Buena")
+  const satisfiedCount = (satisfiedIndex >= 0 ? data[satisfiedIndex] : 0) + (buenaIndex >= 0 ? data[buenaIndex] : 0)
+  const satisfiedPercentage = total > 0 ? Math.round((satisfiedCount / total) * 100) : 0
+  const status = satisfiedPercentage > 50 ? "✓ SATISFECHO" : "✗ INSATISFECHO"
 
-  const maxPossibleScore = total * 3 // 3 es el peso máximo (Muy Buena)
-  const positivePercentage = maxPossibleScore > 0 ? Math.round((totalWeightedScore / maxPossibleScore) * 100) : 0
-  const status = positivePercentage >= 80 ? "✓ SATISFECHO" : "✗ INSATISFECHO"
-
-  return `Total de respuestas: ${total}. La mayoría de clientes respondieron "${topCategory}" (${topPercentage}%). Satisfacción general ponderada: ${positivePercentage}% (${status}).`
+  return `Total de respuestas: ${total}. La mayoría de clientes respondieron "${topCategory}" (${topPercentage}%). Satisfacción general: ${satisfiedPercentage}% (${status}).`
 }
 
 // ============================================================
@@ -349,26 +339,21 @@ const Analisis: React.FC = () => {
     const data1 = filterAndProcessVsData(vsTerminal1, vsQuestionKey)
     const data2 = filterAndProcessVsData(vsTerminal2, vsQuestionKey)
 
-    const calculateWeightedScore = (data: number[]) => {
+    // Binary satisfaction: count Muy Buena + Buena
+    const calculateSatisfactionScore = (data: number[]) => {
       const total = data.reduce((sum, val) => sum + val, 0) || 1
-      const weightedSum =
-        data[0] * ANALYSIS_WEIGHTS["Muy Buena"] +
-        data[1] * ANALYSIS_WEIGHTS["Buena"] +
-        data[2] * ANALYSIS_WEIGHTS["Regular"] +
-        data[3] * ANALYSIS_WEIGHTS["Mala"] +
-        data[4] * ANALYSIS_WEIGHTS["Muy Mala"]
-
-      return (weightedSum / (total * 3)) * 100
+      const satisfiedCount = data[0] + data[1] // Muy Buena + Buena
+      return (satisfiedCount / total) * 100
     }
 
-    const score1 = calculateWeightedScore(data1)
-    const score2 = calculateWeightedScore(data2)
+    const score1 = calculateSatisfactionScore(data1)
+    const score2 = calculateSatisfactionScore(data2)
 
     const getColorByScore = (score: number) => {
-      if (score >= 90) return "rgba(42, 101, 95, 1)" // Muy Buena - Verde oscuro
-      if (score >= 70) return "rgba(78, 148, 140, 1)" // Buena - Verde
-      if (score >= 50) return "rgba(120, 190, 180, 1)" // Regular - Verde claro
-      if (score >= 30) return "rgba(170, 220, 210, 1)" // Mala - Verde muy claro
+      if (score >= 80) return "rgba(42, 101, 95, 1)" // Muy Buena - Verde oscuro
+      if (score >= 60) return "rgba(78, 148, 140, 1)" // Buena - Verde
+      if (score >= 40) return "rgba(120, 190, 180, 1)" // Regular - Verde claro
+      if (score >= 20) return "rgba(170, 220, 210, 1)" // Mala - Verde muy claro
       return "rgba(215, 240, 235, 1)" // Muy Mala - Verde pálido
     }
 
@@ -389,7 +374,7 @@ const Analisis: React.FC = () => {
   const getVsGeneralChartData = () => {
     const terminalScores: { [terminal: string]: number } = {}
 
-    // Calcular la puntuación promedio de satisfacción para cada terminal
+    // Calcular la puntuación de satisfacción para cada terminal (binario)
     TERMINALES.forEach((terminal) => {
       const filteredSurveys = surveys.filter((s) => s.origenViaje === terminal)
 
@@ -408,26 +393,21 @@ const Analisis: React.FC = () => {
         }
       })
 
-      // Calcular puntuación basada en pesos 3, 2, 1, 0
-      const weightedSum =
-        counts["Muy Buena"] * ANALYSIS_WEIGHTS["Muy Buena"] +
-        counts["Buena"] * ANALYSIS_WEIGHTS["Buena"] +
-        counts["Regular"] * ANALYSIS_WEIGHTS["Regular"] +
-        counts["Mala"] * ANALYSIS_WEIGHTS["Mala"] +
-        counts["Muy Mala"] * ANALYSIS_WEIGHTS["Muy Mala"]
-
-      const score = (weightedSum / (filteredSurveys.length * 3)) * 100
+      // Binary satisfaction: Muy Buena + Buena = Satisfied
+      const satisfiedCount = counts["Muy Buena"] + counts["Buena"]
+      const total = Object.values(counts).reduce((sum, val) => sum + val, 0)
+      const score = total > 0 ? (satisfiedCount / total) * 100 : 0
 
       terminalScores[terminal] = Math.round(score)
     })
 
     // Asignar colores según la puntuación
     const getColorByScore = (score: number) => {
-      if (score >= 90) return "rgba(42, 101, 95, 1)" // Muy Buena - Verde oscuro
-      if (score >= 70) return "rgba(78, 148, 140, 1)" // Buena - Verde
-      if (score >= 50) return "rgba(120, 190, 180, 1)" // Regular - Verde claro
-      if (score >= 30) return "rgba(170, 220, 210, 1)" // Mala - Verde muy claro
-      return "rgba(215, 240, 235, 1)" // Muy Mala - Verde pálido
+      if (score >= 80) return "rgba(42, 101, 95, 1)" // Verde oscuro
+      if (score >= 60) return "rgba(78, 148, 140, 1)" // Verde
+      if (score >= 40) return "rgba(120, 190, 180, 1)" // Verde claro
+      if (score >= 20) return "rgba(170, 220, 210, 1)" // Verde muy claro
+      return "rgba(215, 240, 235, 1)" // Verde pálido
     }
 
     const labels = TERMINALES
@@ -469,6 +449,16 @@ const Analisis: React.FC = () => {
       plugins: {
         legend: { position: "right" as const },
         title: { display: false },
+        datalabels: {
+          color: "#fff",
+          font: { weight: "bold" as const, size: 14 },
+          formatter: (value: number, context: any) => {
+            const dataArr = context.chart.data.datasets[0].data
+            const total = dataArr.reduce((sum: number, val: number) => sum + val, 0)
+            const percentage = ((value / total) * 100).toFixed(1) + "%"
+            return percentage
+          },
+        },
       },
     }
 
@@ -534,6 +524,11 @@ const Analisis: React.FC = () => {
           display: true,
           text: vsQuestionTitle,
           font: { size: 16 },
+        },
+        datalabels: {
+          color: "#fff",
+          font: { weight: "bold" as const },
+          formatter: (value: number) => Math.round(value) + "%",
         },
       },
       scales: {
@@ -652,6 +647,11 @@ const Analisis: React.FC = () => {
           display: true,
           text: vsQuestionTitle,
           font: { size: 16 },
+        },
+        datalabels: {
+          color: "#fff",
+          font: { weight: "bold" as const },
+          formatter: (value: number) => Math.round(value) + "%",
         },
       },
       scales: {

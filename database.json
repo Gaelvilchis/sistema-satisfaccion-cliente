@@ -1,0 +1,130 @@
+{
+  "users": [
+    {
+      "username": "admin",
+      "passwordHash": "$2b$10$W/4SN0asgzzy77n1lljOJ.XX0VLUBshRjNc6I8rM8965Dd48QOvKu",
+      "role": "admin",
+      "createdAt": "2026-07-15T17:08:29.830Z",
+      "_id": "d89212a6-52de-4ad0-8d59-8feda549b88b"
+    },
+    {
+      "username": "usuario",
+      "passwordHash": "$2b$10$W/4SN0asgzzy77n1lljOJ.H.ITzJR5ggf4RrPuTMGC0rFYOsbtkte",
+      "role": "user",
+      "createdAt": "2026-07-15T17:08:29.927Z",
+      "_id": "c9daae8f-548f-4162-93a6-4f15357cf629"
+    }
+  ],
+  "app_config": [
+    {
+      "type": "global_config",
+      "terminales": [
+        "Acambay",
+        "Atlacomulco",
+        "Cadereyta",
+        "Chalma",
+        "Cuernavaca",
+        "El Yaqui",
+        "Ixtlahuaca",
+        "Ixtapan de la Sal",
+        "Mexico Poniente",
+        "Mexico Norte",
+        "Naucalpan",
+        "Querétaro",
+        "San Juan del Rio",
+        "Taxco",
+        "Tenancingo",
+        "Tepotzotlán",
+        "Tenango",
+        "Temoaya",
+        "Toluca",
+        "Santiago Tianguistengo",
+        "San Mateo Atenco",
+        "Xalatlaco"
+      ],
+      "preguntas": [
+        {
+          "id": "Q1",
+          "key": "califExperienciaCompra",
+          "title": "Experiencia de Compra",
+          "description": "Evalúa la satisfacción del cliente con el proceso de compra de boletos..."
+        },
+        {
+          "id": "Q2",
+          "key": "califServicioConductor",
+          "title": "Servicio del Conductor",
+          "description": "Mide la calidad del servicio brindado por el conductor..."
+        },
+        {
+          "id": "Q3",
+          "key": "califComodidad",
+          "title": "Comodidad",
+          "description": "Analiza el nivel de confort experimentado durante el viaje..."
+        },
+        {
+          "id": "Q4",
+          "key": "califLimpieza",
+          "title": "Limpieza",
+          "description": "Evalúa las condiciones de higiene y limpieza del autobús..."
+        },
+        {
+          "id": "Q5",
+          "key": "califSeguridad",
+          "title": "Seguridad",
+          "description": "Mide la percepción del cliente sobre la seguridad durante el viaje..."
+        }
+      ],
+      "_id": "0a91cb02-8b32-4ed4-a947-30ba8d4e2281"
+    }
+  ],
+  "satisfaccion_clientes": [
+    {
+      "claveEncuestador": "2131381",
+      "fecha": "2026-07-15",
+      "noEco": "1313131",
+      "folioBoleto": "13131",
+      "origenViaje": "San Juan del Rio",
+      "destinoFinal": "Tenancingo",
+      "medioAdquisicion": "App Móvil",
+      "califExperienciaCompra": "Muy Buena",
+      "califServicioConductor": "Muy Buena",
+      "califComodidad": "Muy Buena",
+      "califLimpieza": "Muy Buena",
+      "califSeguridad": "Muy Buena",
+      "cumplioExpectativas": "Sí",
+      "validado": "PENDIENTE",
+      "timestampServidor": "2026-07-15T18:07:00.069Z",
+      "comentExperienciaCompra": "",
+      "comentServicioConductor": "",
+      "comentComodidad": "",
+      "comentLimpieza": "",
+      "especifSeguridad": "",
+      "especificarMotivo": "",
+      "_id": "5fc3af0a-765b-4352-ab74-f344348d5a24"
+    },
+    {
+      "claveEncuestador": "13131313",
+      "fecha": "2026-07-15",
+      "noEco": "13131311",
+      "folioBoleto": "313131",
+      "origenViaje": "Chalma",
+      "destinoFinal": "San Juan del Rio",
+      "medioAdquisicion": "Abordo",
+      "califExperienciaCompra": "Muy Buena",
+      "califServicioConductor": "Muy Buena",
+      "califComodidad": "Muy Buena",
+      "califLimpieza": "Muy Buena",
+      "califSeguridad": "Muy Buena",
+      "cumplioExpectativas": "Sí",
+      "validado": "PENDIENTE",
+      "timestampServidor": "2026-07-15T18:07:40.215Z",
+      "comentExperienciaCompra": "",
+      "comentServicioConductor": "",
+      "comentComodidad": "",
+      "comentLimpieza": "",
+      "especifSeguridad": "",
+      "especificarMotivo": "",
+      "_id": "6d2ed50b-df2f-4844-a3de-7c13607fda74"
+    }
+  ]
+}

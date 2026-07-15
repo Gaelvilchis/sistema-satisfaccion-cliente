@@ -4,7 +4,6 @@ import type React from "react"
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import "./Resumen.css"
-import { getSurveyWeights, setSurveyWeights } from "../utils/settings"
 import axios from "axios"
 
 // =================================================================
@@ -24,7 +23,7 @@ const tabRoutes: { [key: string]: string } = {
 // 2. CONSTANTES, TIPOS Y CONFIGURACIÓN DE API
 // =================================================================
 
-const API_SURVEYS_ENDPOINT = "https://flecha-roja-satisfaccion.onrender.com/api/analysis/general"
+const API_SURVEYS_ENDPOINT = "http://localhost:3000/api/analysis/general"
 
 interface Survey {
   _id: string
@@ -47,8 +46,9 @@ const TERMINALES = [
   "El Yaqui",
   "Ixtlahuaca",
   "Ixtapan de la Sal",
-  "Mexico Poniente",
-  "Mexico Norte",
+  "México Poniente",
+  "México Poniente Zona Sur",
+  "México Norte",
   "Naucalpan",
   "Querétaro",
   "San Juan del Rio",
@@ -101,21 +101,11 @@ const RATING_QUESTIONS: QuestionConfig[] = [
     title: "6. ¿Cómo considera la seguridad en su viaje? (conducción)",
     description: "Percepción de seguridad en la conducción y estado del vehículo.",
   },
-  {
-    id: "Q6",
-    key: "cumplioExpectativas",
-    title: "7. ¿Se cumplió con sus expectativas de inicio de viaje?",
-    description: "Mide si el servicio cumplió con lo esperado por el cliente.",
-  },
 ]
 
-const DEFAULT_RATING_WEIGHTS: { [key: string]: number } = {
-  "Muy Buena": 3,
-  Buena: 2,
-  Regular: 1,
-  Mala: 0,
-  "Muy Mala": 0,
-}
+// Binary satisfaction: "Muy Buena" and "Buena" = SATISFIED, rest = UNSATISFIED
+const SATISFIED_RATINGS = ["Muy Buena", "Buena"]
+const UNSATISFIED_RATINGS = ["Regular", "Mala", "Muy Mala"]
 
 interface RatingDistribution {
   value: number
@@ -139,7 +129,6 @@ interface ResumenData {
   totalReal: number
   questionSummaries: QuestionSummary[]
   overallSatisfiedPercentage: number
-  overallUnsatisfiedPercentage: number
   isOverallSatisfied: boolean
 }
 
@@ -159,22 +148,22 @@ const SATISFACTION_COLORS: { [key: string]: string } = {
 }
 
 const COLOR_SATISFECHO = PRIMARY_COLOR
-const COLOR_INSATISFECHO = CHART_COLOR_2
+const COLOR_INSATISFECHO = "#E74C3C" // Red for explicitly unsatisfied
 // =================================================================
 // 4. COMPONENTES REUTILIZABLES
 // =================================================================
 
 // Gráfica de Pie para Satisfecho/Insatisfecho
+// Gráfica de Pie Simpificada (Solo Porcentaje Satisfecho visualmente destacado)
 const SatisfactionPieChart: React.FC<{
   satisfiedPercentage: number
-  unsatisfiedPercentage: number
-  title: string
   totalResponses: number
-}> = ({ satisfiedPercentage, unsatisfiedPercentage, title, totalResponses }) => {
+}> = ({ satisfiedPercentage, totalResponses }) => {
+  const unsatisfiedPercentage = 100 - satisfiedPercentage
   const data = [
     { name: "Satisfecho", value: satisfiedPercentage, color: COLOR_SATISFECHO },
     { name: "Insatisfecho", value: unsatisfiedPercentage, color: COLOR_INSATISFECHO },
-  ].filter((item) => item.value > 0)
+  ]
 
   let currentAngle = 0
 
@@ -186,21 +175,21 @@ const SatisfactionPieChart: React.FC<{
             const angle = (item.value / 100) * 360
 
             // Caso especial para 100% o categoría única
-            if (data.length === 1 || angle >= 359.5) {
+            if (angle >= 359.5) {
               return (
                 <g key={index}>
-                  <circle cx="140" cy="140" r="100" fill={item.color} stroke="white" strokeWidth="3" />
+                  <circle cx="140" cy="140" r="100" fill={item.color} />
                   <text
                     x="140"
                     y="140"
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    fill="white"
-                    fontSize="18"
+                    fill={item.name === "Satisfecho" ? "white" : "#444"}
+                    fontSize="24"
                     fontWeight="700"
-                    style={{ textShadow: "1px 1px 2px rgba(0,0,0,0.8)" }}
+                    style={{ textShadow: item.name === "Satisfecho" ? "1px 1px 2px rgba(0,0,0,0.5)" : "none" }}
                   >
-                    100.0%
+                    {item.value.toFixed(1)}%
                   </text>
                 </g>
               )
@@ -224,26 +213,24 @@ const SatisfactionPieChart: React.FC<{
             ].join(" ")
 
             const midAngle = startAngle + angle / 2
-            const textX = 140 + 65 * Math.cos(((midAngle - 90) * Math.PI) / 180)
-            const textY = 140 + 65 * Math.sin(((midAngle - 90) * Math.PI) / 180)
+            const textX = 140 + 60 * Math.cos(((midAngle - 90) * Math.PI) / 180)
+            const textY = 140 + 60 * Math.sin(((midAngle - 90) * Math.PI) / 180)
 
             currentAngle = endAngle
 
-            const isDarkColor = item.color === COLOR_SATISFECHO
-
             return (
               <g key={index}>
-                <path d={pathData} fill={item.color} stroke="white" strokeWidth="3" />
-                {item.value > 5 && (
+                <path d={pathData} fill={item.color} stroke="white" strokeWidth="2" />
+                {item.value > 10 && (
                   <text
                     x={textX}
                     y={textY}
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    fill={isDarkColor ? "white" : "#1f4e4a"}
-                    fontSize="14"
+                    fill="white"
+                    fontSize="18"
                     fontWeight="700"
-                    style={{ textShadow: isDarkColor ? "1px 1px 2px rgba(0,0,0,0.8)" : "none" }}
+                    style={{ textShadow: "1px 1px 2px rgba(0,0,0,0.5)" }}
                   >
                     {item.value.toFixed(1)}%
                   </text>
@@ -253,14 +240,10 @@ const SatisfactionPieChart: React.FC<{
           })}
         </svg>
       </div>
-      <div className="chart-legend">
+      <div className="chart-legend" style={{ justifyContent: "center" }}>
         <div className="pie-legend-item">
           <span className="pie-legend-item-color" style={{ backgroundColor: COLOR_SATISFECHO }}></span>
-          <span style={{ fontWeight: "600" }}>Satisfecho: {satisfiedPercentage.toFixed(1)}%</span>
-        </div>
-        <div className="pie-legend-item">
-          <span className="pie-legend-item-color" style={{ backgroundColor: COLOR_INSATISFECHO }}></span>
-          <span style={{ fontWeight: "600" }}>Insatisfecho: {unsatisfiedPercentage.toFixed(1)}%</span>
+          <span style={{ fontWeight: "600", fontSize: "1.1rem" }}>Satisfacción: {satisfiedPercentage.toFixed(1)}%</span>
         </div>
       </div>
     </div>
@@ -371,7 +354,7 @@ const QuestionSatisfactionPieChart: React.FC<{
         </div>
       </div>
       <div className={`modal-satisfaction-badge ${isSatisfied ? "satisfied" : "unsatisfied"}`}>
-        {isSatisfied ? "✓ SATISFECHO" : "✗ INSATISFECHO"} ({satisfiedPercentage.toFixed(1)}%)
+        Satisfacción: {satisfiedPercentage.toFixed(1)}%
       </div>
     </div>
   )
@@ -417,7 +400,7 @@ const renderQuestionDataTable = (
         </tbody>
       </table>
       <div className={`modal-satisfaction-badge ${isSatisfied ? "satisfied" : "unsatisfied"}`}>
-        {isSatisfied ? "✓ SATISFECHO" : "✗ INSATISFECHO"} ({satisfiedPercentage.toFixed(1)}%)
+        Satisfacción: {satisfiedPercentage.toFixed(1)}%
       </div>
     </div>
   )
@@ -469,78 +452,7 @@ const QuestionModal = ({
   )
 }
 
-const SettingsModal: React.FC<{
-  weights: { [key: string]: number }
-  onSave: (newWeights: { [key: string]: number }) => void
-  onClose: () => void
-}> = ({ weights, onSave, onClose }) => {
-  const [tempWeights, setTempWeights] = useState<{ [key: string]: number }>({ ...weights })
 
-  const handleWeightChange = (calif: string, value: number) => {
-    setTempWeights((prev) => ({
-      ...prev,
-      [calif]: Math.max(0, value),
-    }))
-  }
-
-  const handleSave = () => {
-    onSave(tempWeights)
-    onClose()
-  }
-
-  const handleReset = () => {
-    setTempWeights({ ...DEFAULT_RATING_WEIGHTS })
-  }
-
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="settings-modal-content" onClick={(e) => e.stopPropagation()}>
-        <button className="btn-close-modal" onClick={onClose}>
-          &times;
-        </button>
-
-        <div className="settings-header">
-          <h2>⚙️ Configuración de Ponderación</h2>
-          <p>Ajusta el valor de cada calificación para modificar el cálculo del porcentaje de satisfacción.</p>
-        </div>
-
-        <div className="settings-body">
-          <h3 className="settings-section-title">📊 Ponderación de Calificaciones</h3>
-          {SATISFACTION_ORDER.map((calif) => (
-            <div key={calif} className="weight-item">
-              <span className="weight-label">
-                <span className="weight-color" style={{ backgroundColor: SATISFACTION_COLORS[calif] }}></span>
-                {calif}
-              </span>
-              <div className="weight-controls">
-                <button
-                  className="weight-btn"
-                  onClick={() => handleWeightChange(calif, tempWeights[calif] - 1)}
-                  disabled={tempWeights[calif] <= 0}
-                >
-                  −
-                </button>
-                <span className="weight-value">{tempWeights[calif]}</span>
-                <button className="weight-btn" onClick={() => handleWeightChange(calif, tempWeights[calif] + 1)}>
-                  +
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="settings-footer">
-          <button className="btn-reset" onClick={handleReset}>
-            Restablecer Valores
-          </button>
-          <button className="btn-save" onClick={handleSave}>
-            Guardar Cambios
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // =================================================================
 // 5. COMPONENTE PRINCIPAL: Resumen
@@ -552,16 +464,13 @@ export default function Resumen() {
   const [data, setData] = useState<ResumenData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [modalQuestion, setModalQuestion] = useState<QuestionConfig | null>(null)
-  const [weights, setWeights] = useState<{ [key: string]: number }>(getSurveyWeights())
-  const [showSettingsModal, setShowSettingsModal] = useState(false)
 
   const navigate = useNavigate()
   const location = useLocation()
 
-  const processResumenData = useCallback((surveys: Survey[], weights: { [key: string]: number }) => {
+  const processResumenData = useCallback((surveys: Survey[]) => {
     const validSurveys = surveys.filter((s) => s.validado !== "ELIMINADO" && s.validado !== "ELIMINADO_Y_BORRAR")
     const totalReal = validSurveys.length
-    const maxWeight = Math.max(...Object.values(weights))
 
     const questionSummaries: QuestionSummary[] = RATING_QUESTIONS.map((q) => {
       const distribution: { [calif: string]: RatingDistribution } = {}
@@ -569,58 +478,57 @@ export default function Resumen() {
         distribution[calif] = { value: 0, color: SATISFACTION_COLORS[calif] }
       })
 
-      let totalWeightedScore = 0
       let totalResponses = 0
 
       validSurveys.forEach((s) => {
         const calif = s[q.key] as string
         if (calif && distribution[calif]) {
           distribution[calif].value += 1
-          totalWeightedScore += weights[calif] || 0
           totalResponses += 1
         }
       })
 
-
-      const maxPossible = totalResponses * maxWeight
-      const satisfiedPercentage = maxPossible > 0 ? (totalWeightedScore / maxPossible) * 100 : 0
+      // Binary satisfaction: Muy Buena + Buena = Satisfied
+      const satisfiedCount = distribution["Muy Buena"].value + distribution["Buena"].value
+      const unsatisfiedCount = distribution["Regular"].value + distribution["Mala"].value + distribution["Muy Mala"].value
+      const satisfiedPercentage = totalResponses > 0 ? (satisfiedCount / totalResponses) * 100 : 0
 
       return {
         questionKey: q.key,
         title: q.title,
         description: q.description,
         totalResponses,
-        satisfiedCount: distribution["Muy Buena"].value + distribution["Buena"].value,
-        unsatisfiedCount: distribution["Regular"].value + distribution["Mala"].value + distribution["Muy Mala"].value,
+        satisfiedCount,
+        unsatisfiedCount,
         satisfiedPercentage,
         unsatisfiedPercentage: 100 - satisfiedPercentage,
-        isSatisfied: satisfiedPercentage >= 80,
+        isSatisfied: satisfiedPercentage > 50,
         distribution,
       }
     })
 
-    let totalWeightedScoreAll = 0
+    // Overall satisfaction: count all Muy Buena + Buena responses across all questions
+    let totalSatisfiedAll = 0
     let totalResponsesAll = 0
     validSurveys.forEach(s => {
       RATING_QUESTIONS.forEach(q => {
         const calif = s[q.key] as string
-        if (calif && weights[calif] !== undefined) {
-          totalWeightedScoreAll += weights[calif]
+        if (calif && SATISFACTION_ORDER.includes(calif)) {
           totalResponsesAll += 1
+          if (SATISFIED_RATINGS.includes(calif)) {
+            totalSatisfiedAll += 1
+          }
         }
       })
     })
 
-
-    const maxScaleAll = totalResponsesAll * maxWeight
-    const overallSatisfied = maxScaleAll > 0 ? (totalWeightedScoreAll / maxScaleAll) * 100 : 0
+    const overallSatisfied = totalResponsesAll > 0 ? (totalSatisfiedAll / totalResponsesAll) * 100 : 0
 
     return {
       totalReal,
       questionSummaries,
       overallSatisfiedPercentage: overallSatisfied,
-      overallUnsatisfiedPercentage: 100 - overallSatisfied,
-      isOverallSatisfied: overallSatisfied >= 80,
+      isOverallSatisfied: overallSatisfied > 50,
     }
   }, [])
 
@@ -634,7 +542,7 @@ export default function Resumen() {
       if (surveysArray.length === 0) {
         setData(null)
       } else {
-        const processed = processResumenData(surveysArray, weights)
+        const processed = processResumenData(surveysArray)
         setAllSurveys(surveysArray)
         setData(processed)
       }
@@ -645,7 +553,7 @@ export default function Resumen() {
     } finally {
       setLoading(false)
     }
-  }, [weights, processResumenData])
+  }, [processResumenData])
 
   useEffect(() => {
     fetchSurveys()
@@ -653,10 +561,10 @@ export default function Resumen() {
 
   useEffect(() => {
     if (allSurveys.length > 0) {
-      const processed = processResumenData(allSurveys, weights)
+      const processed = processResumenData(allSurveys)
       setData(processed)
     }
-  }, [weights, allSurveys, processResumenData])
+  }, [allSurveys, processResumenData])
 
   const handleGoToDashboard = () => {
     window.location.href = "/"
@@ -674,18 +582,12 @@ export default function Resumen() {
     return data.questionSummaries.find((s: QuestionSummary) => s.questionKey === modalQuestion.key) || null
   }
 
-  const handleSaveWeights = (newWeights: { [key: string]: number }) => {
-    setWeights(newWeights)
-    setSurveyWeights(newWeights)
-  }
-
   const renderHeader = () => (
     <header className="dashboard-header">
       <div className="header-top-bar">
         <div className="header-logo-container">
-          <img src="/logo_flecha_roja.png" alt="Logo Flecha Roja" className="header-logo" />
         </div>
-        <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE FLECHA ROJA</h1>
+        <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE</h1>
         <button className="btn-navigate" onClick={handleGoToDashboard}>
           Regresar al inicio
         </button>
@@ -750,16 +652,10 @@ export default function Resumen() {
 
     return (
       <div className="resumen-content">
-        <div className="settings-button-container">
-          <button className="btn-settings" onClick={() => setShowSettingsModal(true)}>
-            ⚙️ Ajustes de Ponderación
-          </button>
-        </div>
-
         <h2 className="surveys-section-title">Resumen General de Satisfacción</h2>
         <p className="surveys-intro-text">
           Este resumen muestra el nivel de satisfacción general del cliente basado en todas las preguntas de la
-          encuesta. Se considera <strong>Satisfecho</strong> si el porcentaje ponderado es ≥80%.
+          encuesta. Se considera <strong>Satisfecho</strong> si la respuesta es "Muy Buena" o "Buena".
         </p>
 
         {/* Tarjeta principal de resumen general */}
@@ -769,15 +665,13 @@ export default function Resumen() {
               <h3>Satisfacción General del Cliente</h3>
               <SatisfactionPieChart
                 satisfiedPercentage={data.overallSatisfiedPercentage}
-                unsatisfiedPercentage={data.overallUnsatisfiedPercentage}
-                title="Satisfacción General"
                 totalResponses={data.totalReal}
               />
             </div>
 
             <div className="resumen-info-section">
               <div className={`resumen-status-badge ${data.isOverallSatisfied ? "satisfied" : "unsatisfied"}`}>
-                {data.isOverallSatisfied ? "✓ SATISFECHO" : "✗ INSATISFECHO"}
+                Satisfacción: {data.overallSatisfiedPercentage.toFixed(1)}%
               </div>
               <div className="resumen-stats">
                 <div className="stat-item">
@@ -790,11 +684,9 @@ export default function Resumen() {
                 </div>
                 <div className="stat-item">
                   <span className="stat-label">Porcentaje Insatisfecho:</span>
-                  <span className="stat-value negative">{data.overallUnsatisfiedPercentage.toFixed(1)}%</span>
-                </div>
-                <div className="stat-item">
-                  <span className="stat-label">Umbral de Satisfacción:</span>
-                  <span className="stat-value">≥ 80%</span>
+                  <span className="stat-value negative" style={{ color: COLOR_INSATISFECHO }}>
+                    {(100 - data.overallSatisfiedPercentage).toFixed(1)}%
+                  </span>
                 </div>
               </div>
             </div>
@@ -812,7 +704,6 @@ export default function Resumen() {
                   <th style={{ textAlign: "center" }}>Total Respuestas</th>
                   <th style={{ textAlign: "center" }}>% Satisfecho</th>
                   <th style={{ textAlign: "center" }}>% Insatisfecho</th>
-                  <th style={{ textAlign: "center" }}>Estado</th>
                 </tr>
               </thead>
               <tbody>
@@ -825,13 +716,8 @@ export default function Resumen() {
                     <td style={{ textAlign: "center", fontWeight: "600" }} className="positive">
                       {summary.satisfiedPercentage.toFixed(1)}%
                     </td>
-                    <td style={{ textAlign: "center", fontWeight: "600" }} className="negative">
+                    <td style={{ textAlign: "center", fontWeight: "600", color: COLOR_INSATISFECHO }}>
                       {summary.unsatisfiedPercentage.toFixed(1)}%
-                    </td>
-                    <td style={{ textAlign: "center" }}>
-                      <span className={`status-badge ${summary.isSatisfied ? "satisfied" : "unsatisfied"}`}>
-                        {summary.isSatisfied ? "Satisfecho" : "Insatisfecho"}
-                      </span>
                     </td>
                   </tr>
                 ))}
@@ -851,13 +737,7 @@ export default function Resumen() {
           onClose={() => setModalQuestion(null)}
         />
 
-        {showSettingsModal && (
-          <SettingsModal
-            weights={weights}
-            onSave={handleSaveWeights}
-            onClose={() => setShowSettingsModal(false)}
-          />
-        )}
+
       </div>
     )
   }

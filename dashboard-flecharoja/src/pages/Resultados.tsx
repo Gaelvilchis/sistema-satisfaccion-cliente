@@ -24,7 +24,7 @@ const tabRoutes: { [key: string]: string } = {
 // 2. CONSTANTES, TIPOS Y CONFIGURACIÓN DE API
 // =================================================================
 
-const API_SURVEYS_ENDPOINT = "https://flecha-roja-satisfaccion.onrender.com/api/analysis/general"
+const API_SURVEYS_ENDPOINT = "http://localhost:3000/api/analysis/general"
 
 interface Survey {
   _id: string
@@ -75,8 +75,9 @@ const TERMINALES = [
   "El Yaqui",
   "Ixtlahuaca",
   "Ixtapan de la Sal",
-  "Mexico Poniente",
-  "Mexico Norte",
+  "México Poniente",
+  "México Poniente Zona Sur",
+  "México Norte",
   "Naucalpan",
   "Querétaro",
   "San Juan del Rio",
@@ -121,12 +122,6 @@ const RATING_QUESTIONS: QuestionConfig[] = [
     key: "califSeguridad",
     title: "6. ¿Cómo considera la seguridad en su viaje? (conducción)",
     description: "Percepción de seguridad en la conducción y estado del vehículo.",
-  },
-  {
-    id: "Q6",
-    key: "cumplioExpectativas",
-    title: "7. ¿Se cumplió con sus expectativas de inicio de viaje?",
-    description: "Mide si el servicio cumplió con lo esperado por el cliente.",
   },
 ]
 
@@ -769,9 +764,8 @@ const Resultados: React.FC = () => {
     <header className="dashboard-header">
       <div className="header-top-bar">
         <div className="header-logo-container">
-          <img src="/logo_flecha_roja.png" alt="Logo Flecha Roja" className="header-logo" />
         </div>
-        <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE FLECHA ROJA</h1>
+        <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE</h1>
         <button className="btn-navigate" onClick={handleGoToDashboard}>
           Regresar al inicio
         </button>

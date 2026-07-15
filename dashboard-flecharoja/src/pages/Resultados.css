@@ -221,9 +221,16 @@ h3 {
 
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: minmax(350px, 450px) 1fr;
   gap: var(--spacing-xl);
   margin-bottom: var(--spacing-2xl);
+  align-items: start;
+}
+
+/* Ensure the first chart (pie chart) has fixed size */
+.results-grid > .chart-card:first-child {
+  max-height: 650px;
+  min-height: auto;
 }
 
 .no-results {

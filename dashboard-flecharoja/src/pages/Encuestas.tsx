@@ -35,7 +35,7 @@ const tabRoutes: { [key: string]: string } = {
 // =======================================================
 
 // Determinar la URL base de la API dinámicamente
-const API_BASE_URL = "https://flecha-roja-satisfaccion.onrender.com/api/dashboard"
+const API_BASE_URL = "http://localhost:3000/api/dashboard"
 
 // INTERFAZ EXACTA BASADA EN TU SERVER.JS
 interface Survey {
@@ -81,8 +81,9 @@ const terminales = [
   "El Yaqui",
   "Ixtlahuaca",
   "Ixtapan de la Sal",
-  "Mexico Poniente",
-  "Mexico Norte",
+  "México Norte",
+  "México Poniente",
+  "México Poniente Zona Sur",
   "Naucalpan",
   "Querétaro",
   "San Juan del Rio",
@@ -1420,16 +1421,14 @@ const Encuestas: React.FC = () => {
     )
   }
 
-  const logoUrl = "/logo_flecha_roja.png"
 
   return (
     <div className="dashboard-container">
       <header className="dashboard-header">
         <div className="header-top-bar">
           <div className="header-logo-container">
-            <img src={logoUrl || "/placeholder.svg"} alt="Logo Flecha Roja" className="header-logo" />
           </div>
-          <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE FLECHA ROJA</h1>
+          <h1 className="header-title-main">SISTEMA DE SATISFACCION AL CLIENTE</h1>
           <button className="btn-navigate" onClick={() => navigate("/dashboard")}>
             Regresar al Inicio
           </button>

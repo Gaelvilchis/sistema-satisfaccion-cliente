@@ -1,90 +1,72 @@
 /* Colores de referencia */
 :root {
-  --color-primary: rgba(42, 101, 95);
-  /* Tu nuevo color azul */
-  --color-secondary: rgba(42, 101, 95);
-  /* Tono más oscuro para hover */
-  --color-text-dark: #333;
-  --color-background-light: #f9f9f9;
+  --color-primary: rgba(42, 101, 95, 1);
+  --color-secondary: rgba(30, 75, 70, 1);
+  --color-text-dark: #1f2937;
+  --color-text-light: #6b7280;
+  --color-background-light: #f3f4f6;
+  --color-input-bg: #f9fafb;
+  --color-border: #d1d5db;
 }
 
 /* Estilo Contenedor Principal */
 .login-container {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  /* Agregada imagen de fondo */
-  background-image: url("/fondo.png");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  font-family: Arial, sans-serif;
-  /* Removido padding-left para que el encabezado no se mueva */
+  background-color: var(--color-background-light);
+  font-family: 'Inter', Arial, sans-serif;
+  position: relative;
 }
 
-/* Estilos para el logo y el área del encabezado */
+/* Header Superior */
 .main-header {
   width: 100%;
   position: absolute;
   top: 0;
-  background-color: rgba(42, 101, 95);
-  /* Fondo blanco para el header */
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  left: 0;
+  background-color: var(--color-primary);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   z-index: 10;
+  height: 80px;
+  display: flex;
+  align-items: center;
 }
 
-.main-header img {
-  max-height: 75px;
-  /* Tamaño del logo en el header */
-  padding: 10px 20px;
-}
-
-/* Caja de Login (El formulario en sí) */
+/* Caja de Login */
 .login-box {
-  width: 190%;
-  /* Ajuste del tamaño de la caja */
-  max-width: 540px;
-  /* AJUSTA ESTE VALOR: Aumenta para hacer la caja más grande, disminuye para hacerla más pequeña */
-  padding: 20px 35px;
+  width: 100%;
+  max-width: 420px;
+  padding: 40px 35px;
   background-color: white;
-  border-radius: 10px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  border: 1px solid #ddd;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05), 0 4px 10px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(0, 0, 0, 0.05);
   text-align: center;
-  /* Agregado margen izquierdo para mover solo la caja a la derecha */
-  margin-left: 42%;
-  /* AJUSTA ESTE VALOR: Aumenta para mover más a la derecha, disminuye para mover a la izquierda */
-}
-
-/* Encabezados y logo dentro de la caja de login */
-.logo-box-img {
-  max-width: 250px;
-  /* Tamaño del logo dentro de la caja de login */
-  height: auto;
-  display: block;
-  margin: 0 auto;
-  margin-bottom: 10px;
+  margin: 0 20px;
+  margin-top: 40px; /* Offset to center slightly below header */
+  box-sizing: border-box;
 }
 
 /* Títulos dentro de la caja */
 .login-box h1 {
   display: none;
-  /* Ocultamos los h1 para usar solo el subtitulo y logo */
 }
 
 .login-box p.subtitle {
-  font-size: 1.1em;
-  font-weight: bold;
-  color: var(--color-text-dark);
-  /* Color más neutro para el texto del sistema */
-  margin-bottom: 5px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  margin-bottom: 8px;
+  letter-spacing: -0.5px;
 }
 
 .login-box p.welcome {
-  font-size: 0.9em;
-  color: #666;
-  margin-bottom: 30px;
+  font-size: 0.95rem;
+  color: var(--color-text-light);
+  margin-bottom: 35px;
 }
 
 /* Grupo de Formulario */
@@ -96,43 +78,30 @@
 .form-group label {
   display: block;
   font-weight: 600;
-  font-size: 0.9em;
+  font-size: 0.9rem;
   color: var(--color-text-dark);
-  margin-bottom: 5px;
+  margin-bottom: 8px;
 }
 
 .form-group input[type="text"],
 .form-group input[type="password"] {
   width: 100%;
-  padding: 12px 15px;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  font-size: 1em;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 1rem;
   box-sizing: border-box;
+  background-color: var(--color-input-bg);
+  transition: all 0.2s ease;
+  color: var(--color-text-dark);
 }
 
-/* Botón de Iniciar Sesión */
-.btn-login {
-  width: 100%;
-  padding: 12px;
-  margin-top: 10px;
-  background-color: var(--color-primary);
-  color: white;
-  border: none;
-  border-radius: 5px;
-  font-size: 1.1em;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background-color 0.3s;
-}
-
-.btn-login:hover {
-  background-color: var(--color-secondary);
-}
-
-.btn-login:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.form-group input[type="text"]:focus,
+.form-group input[type="password"]:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(42, 101, 95, 0.15);
+  background-color: white;
 }
 
 /* Opciones Secundarias */
@@ -141,8 +110,23 @@
   justify-content: space-between;
   align-items: center;
   margin-top: 15px;
-  margin-bottom: 20px;
-  font-size: 0.9em;
+  margin-bottom: 25px;
+  font-size: 0.85rem;
+}
+
+.options-group label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-light);
+  cursor: pointer;
+}
+
+.options-group input[type="checkbox"] {
+  accent-color: var(--color-primary);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 .btn-forgot-password {
@@ -153,11 +137,68 @@
   font-weight: 600;
   cursor: pointer;
   padding: 0;
-  font-size: 0.9em;
+  font-size: 0.85rem;
+  transition: color 0.2s;
 }
 
 .btn-forgot-password:hover {
+  color: var(--color-secondary);
   text-decoration: underline;
+}
+
+/* Botón de Iniciar Sesión */
+.btn-login {
+  width: 100%;
+  padding: 14px;
+  background-color: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 6px rgba(42, 101, 95, 0.2);
+}
+
+.btn-login:hover:not(:disabled) {
+  background-color: var(--color-secondary);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 10px rgba(42, 101, 95, 0.3);
+}
+
+.btn-login:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 2px 4px rgba(42, 101, 95, 0.2);
+}
+
+.btn-login:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Mensajes de error */
+.message-box {
+  margin-top: 20px;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  animation: fadeIn 0.3s ease;
+}
+
+.message-box.error {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.message-box.success {
+  background-color: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
 }
 
 /* Estilos para el Modal de Cambio de Credenciales */
@@ -167,50 +208,49 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(5px);
+  padding: 20px;
 }
 
 .login-modal-content {
   background: white;
-  padding: 30px;
-  border-radius: 12px;
+  padding: 35px 30px;
+  border-radius: 16px;
   width: 100%;
   max-width: 400px;
   position: relative;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-  animation: modalIn 0.3s ease-out;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+  animation: modalIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   text-align: left;
-  /* Asegurar alineación a la izquierda */
+  box-sizing: border-box;
 }
 
 @keyframes modalIn {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(20px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .login-modal-content h3 {
   margin: 0 0 10px 0;
   color: var(--color-primary);
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: 1.3rem;
+  font-weight: 800;
 }
 
 .login-modal-content p {
-  font-size: 0.85rem;
-  color: #666;
-  margin-bottom: 20px;
+  font-size: 0.9rem;
+  color: var(--color-text-light);
+  margin-bottom: 25px;
+  line-height: 1.5;
 }
 
 .close-btn {
@@ -221,31 +261,43 @@
   border: none;
   font-size: 1.5rem;
   cursor: pointer;
-  color: #999;
+  color: #9ca3af;
+  transition: color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
 }
 
 .close-btn:hover {
-  color: #333;
+  color: var(--color-text-dark);
+  background-color: #f3f4f6;
 }
 
 .change-step-container .form-group {
-  margin-bottom: 15px;
+  margin-bottom: 18px;
 }
 
-/* Mensajes de error */
-.message-box {
-  margin-top: 15px;
-  padding: 10px;
-  border-radius: 5px;
-  font-weight: 600;
-}
-
-.message-box.error {
-  background-color: #fdd;
-  color: #d00;
-}
-
-.message-box.success {
-  background-color: #ddf;
-  color: var(--color-primary);
-}
+/* Responsividad para móviles pequeños */
+@media (max-width: 480px) {
+  .login-box {
+    padding: 30px 20px;
+    margin-top: 20px;
+  }
+  
+  .login-box p.subtitle {
+    font-size: 1.1rem;
+  }
+  
+  .options-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+  
+  .btn-forgot-password {
+    align-self: flex-start;
+  }
+}
