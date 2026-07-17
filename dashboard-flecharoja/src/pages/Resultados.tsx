@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useEffect, useCallback } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import axios from "axios"
-import "./resultados.css"
+import "./Resultados.css"
 import { getMetaGeneral, getMetaTerminal, setMetaGeneral, setMetaTerminal } from "../utils/settings"
 import { API_BASE_URL } from "../config"
 
