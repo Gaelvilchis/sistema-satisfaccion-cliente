@@ -12,9 +12,10 @@ import ResultadosPage from './pages/Resultados.tsx';
 import ResumenPage from './pages/Resumen.tsx';
 import PeriodosPage from './pages/Periodos.tsx'; // <--- NUEVA IMPORTACIÓN DE PERIODOS
 import PresentacionPage from './pages/Presentacion.tsx'; // <--- NUEVA IMPORTACIÓN DE PRESENTACIÓN
+import { API_BASE_URL } from './config';
 
-// URL de tu API de Render para verificar el token
-const API_DATA_URL = 'http://localhost:3000/api/data';
+// URL de tu API para verificar el token
+const API_DATA_URL = `${API_BASE_URL}/api/data`;
 
 
 // =======================================================

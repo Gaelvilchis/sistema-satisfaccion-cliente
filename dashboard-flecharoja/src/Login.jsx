@@ -2,9 +2,7 @@
 
 import { useState } from "react"
 import "./Login.css"
-
-// URL de tu API de Render
-const API_BASE_URL = "http://localhost:3000"
+import { API_BASE_URL } from "./config"
 
 function Login({ onLoginSuccess }) {
   const [username, setUsername] = useState("")

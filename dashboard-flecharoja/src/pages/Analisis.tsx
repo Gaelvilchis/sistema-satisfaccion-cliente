@@ -11,12 +11,13 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearSca
 import ChartDataLabels from "chartjs-plugin-datalabels"
 
 import "./Analisis.css"
+import { API_BASE_URL } from "../config"
 
 // Registrar los elementos de Chart.js que vamos a usar
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, ChartDataLabels)
 
 // 🟢 CRÍTICO: ENDPOINT PÚBLICO para Análisis (No requiere token)
-const API_ANALYSIS_URL = "http://localhost:3000/api/analysis/general"
+const API_ANALYSIS_URL = `${API_BASE_URL}/api/analysis/general`
 
 // --- Constantes de Diseño y Datos ---
 const PRIMARY_COLOR = "#2a655f"

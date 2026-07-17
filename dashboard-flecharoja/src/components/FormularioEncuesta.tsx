@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { X, Save } from 'lucide-react';
 import './FormularioEncuesta.css';
+import { API_BASE_URL } from '../config';
 
-const API_SAVE_URL = "http://localhost:3000/api/save_data";
+const API_SAVE_URL = `${API_BASE_URL}/api/save_data`;
 
 const terminales = [
   "Acambay", "Atlacomulco", "Cadereyta", "Chalma", "Cuernavaca",

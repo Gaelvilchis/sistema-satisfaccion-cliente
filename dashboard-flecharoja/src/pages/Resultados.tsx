@@ -6,6 +6,7 @@ import { useNavigate, useLocation } from "react-router-dom"
 import axios from "axios"
 import "./resultados.css"
 import { getMetaGeneral, getMetaTerminal, setMetaGeneral, setMetaTerminal } from "../utils/settings"
+import { API_BASE_URL } from "../config"
 
 // =================================================================
 // 1. ITEMS Y RUTAS DEL MENÚ (CONSTANTES)
@@ -24,7 +25,7 @@ const tabRoutes: { [key: string]: string } = {
 // 2. CONSTANTES, TIPOS Y CONFIGURACIÓN DE API
 // =================================================================
 
-const API_SURVEYS_ENDPOINT = "http://localhost:3000/api/analysis/general"
+const API_SURVEYS_ENDPOINT = `${API_BASE_URL}/api/analysis/general`
 
 interface Survey {
   _id: string

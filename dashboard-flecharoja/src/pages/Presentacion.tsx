@@ -5,11 +5,12 @@ import { useState, useEffect, useCallback } from "react"
 import "./Presentacion.css"
 import { getMetaGeneral, getMetaTerminal } from "../utils/settings"
 import axios from "axios"
+import { API_BASE_URL } from "../config"
 
 // =================================================================
 // 1. CONFIGURACIÓN DE API
 // =================================================================
-const API_SURVEYS_ENDPOINT = "http://localhost:3000/api/analysis/general"
+const API_SURVEYS_ENDPOINT = `${API_BASE_URL}/api/analysis/general`
 
 // =================================================================
 // 2. INTERFACES Y TIPOS

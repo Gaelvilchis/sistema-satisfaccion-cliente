@@ -21,6 +21,7 @@ import {
   PieChart,
 } from "lucide-react"
 import "./Periodos.css"
+import { API_BASE_URL } from "../config"
 
 const navItems = ["ENCUESTAS", "ANÁLISIS", "RESULTADOS", "RESUMEN", "BIMESTRES"]
 
@@ -32,8 +33,8 @@ const tabRoutes: { [key: string]: string } = {
   BIMESTRES: "/dashboard/periodos",
 }
 
-const API_ENCUESTAS_URL = "http://localhost:3000/api/dashboard/encuestas"
-const API_PERIODOS_URL = "http://localhost:3000/api/periodos"
+const API_ENCUESTAS_URL = `${API_BASE_URL}/api/dashboard/encuestas`
+const API_PERIODOS_URL = `${API_BASE_URL}/api/periodos`
 
 // Colores
 const PRIMARY_COLOR = "#2a655f"

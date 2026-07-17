@@ -19,6 +19,7 @@ import {
   Legend,
 } from "recharts"
 import "./Encuestas.css"
+import { API_BASE_URL } from "../config"
 
 // =======================================================
 // CONFIGURACIÓN DE RUTAS Y CONSTANTES DEL MENÚ
@@ -34,8 +35,7 @@ const tabRoutes: { [key: string]: string } = {
 }
 // =======================================================
 
-// Determinar la URL base de la API dinámicamente
-const API_BASE_URL = "http://localhost:3000/api/dashboard"
+const API_DASHBOARD_URL = `${API_BASE_URL}/api/dashboard`
 
 // INTERFAZ EXACTA BASADA EN TU SERVER.JS
 interface Survey {
@@ -214,7 +214,7 @@ const Encuestas: React.FC = () => {
       if (filterDestino) params.append("filterDestino", filterDestino)
       if (filterExpectativa) params.append("filterExpectativa", filterExpectativa)
 
-      const url = `${API_BASE_URL}/encuestas?${params.toString()}`
+      const url = `${API_DASHBOARD_URL}/encuestas?${params.toString()}`
 
       const response = await axios.get(url)
 
@@ -312,7 +312,7 @@ const Encuestas: React.FC = () => {
     }
 
     try {
-      const url = `${API_BASE_URL}/encuestas/${id}`
+      const url = `${API_DASHBOARD_URL}/encuestas/${id}`
       await axios.put(url, updates, getAuthHeaders())
 
       setEditableData((prev) => {
@@ -353,7 +353,7 @@ const Encuestas: React.FC = () => {
       : { validado: "ELIMINADO", especificarMotivo: selectedInvalidReason }
 
     try {
-      const url = `${API_BASE_URL}/encuestas/${surveyToInvalidate._id}`
+      const url = `${API_DASHBOARD_URL}/encuestas/${surveyToInvalidate._id}`
       const response = await axios.put(url, updatePayload, getAuthHeaders())
       alert(
         response.data.message.includes("eliminada")
@@ -381,7 +381,7 @@ const Encuestas: React.FC = () => {
     if (!confirm2) return
 
     try {
-      const url = `${API_BASE_URL}/encuestas/purge`
+      const url = `${API_DASHBOARD_URL}/encuestas/purge`
       const response = await axios.delete(url, getAuthHeaders())
 
       // También limpiar los periodos guardados localmente para una depuración TOTAL
@@ -827,7 +827,7 @@ const Encuestas: React.FC = () => {
     }
 
     try {
-      const url = `${API_BASE_URL}/encuestas/${editingSurvey._id}`
+      const url = `${API_DASHBOARD_URL}/encuestas/${editingSurvey._id}`
       await axios.put(url, updates, getAuthHeaders())
 
       alert("Encuesta actualizada correctamente.")

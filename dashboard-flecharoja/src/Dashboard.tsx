@@ -10,6 +10,7 @@ import "chartjs-plugin-annotation"
 import type { AnnotationOptions } from "chartjs-plugin-annotation"
 import ChartDataLabels from "chartjs-plugin-datalabels"
 import FormularioEncuesta from "./components/FormularioEncuesta"
+import { API_BASE_URL } from "./config"
 
 // =======================================================
 // CONFIGURACIÓN DE RUTAS Y CONSTANTES (CORREGIDA)
@@ -25,7 +26,7 @@ const tabRoutes: { [key: string]: string } = {
   PERIODOS: "/dashboard/periodos", // Esto direccionará a tu nueva página
 }
 
-const API_METRICS_URL = "http://localhost:3000/api/metrics"
+const API_METRICS_URL = `${API_BASE_URL}/api/metrics`
 
 // =======================================================
 // TIPOS DE DATOS

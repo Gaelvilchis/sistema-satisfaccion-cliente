@@ -3,7 +3,7 @@
 // El método dotenv fue removido para usar la configuración directa en el código.
 
 const express = require('express');
-const client = require('./localDb'); // Usar la base de datos local JSON
+const { MongoClient } = require('mongodb');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 
@@ -22,7 +22,8 @@ const app = express();
 // *****************************************************************
 // *** CONFIGURACIÓN CRÍTICA DIRECTA ***
 // *****************************************************************
-const port = 3000;
+const port = process.env.PORT || 3000;
+const MONGO_URI = process.env.MONGO_URI || 'mongodb+srv://gaelalanvil123_db_user:oGg5ZK8rZnLg9ji4@cluster0.nkpwkww.mongodb.net/?appName=Cluster0';
 const USER_SECRET = "FlechaRoja_SATISFACCION-Key-R3d-s3cr3t-2025-Qh7gKx9zP5bYt1mJ";
 const DB_NAME = 'flecha_roja_db';
 const COLLECTION_NAME = 'satisfaccion_clientes';
@@ -36,8 +37,10 @@ app.use(express.json());
 
 // 🟢 CORRECCIÓN DE CORS: Configuración explícita para evitar errores de preflight desde localhost
 app.use(cors({
-    // Permitimos explícitamente el origen de desarrollo local (Vite/React) y el propio dominio de Render.
-    origin: ['http://localhost:5173', 'http://localhost:5174', 'https://flecha-roja-satisfaccion.onrender.com'],
+    origin: function(origin, callback) {
+        // Allow all origins for flexibility (mobile, Vercel, localhost)
+        return callback(null, true);
+    },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
 }));
@@ -47,7 +50,6 @@ app.use(cors({
 authRouter.setUserSecret(USER_SECRET);
 
 // Montar el Router de Autenticación
-authRouter.setMongoClient(client);
 app.use('/api/auth', authRouter.router); // ✅ Soluciona 404 de /api/auth/forgot-password
 
 // Middleware para inyectar la base de datos
@@ -185,9 +187,11 @@ app.post('/api/concentrados', injectDbMiddleware, async (req, res) => {
 
 async function runServer() {
     try {
+        const client = new MongoClient(MONGO_URI);
         await client.connect();
-        console.log("Conexión a la base de datos local (JSON) exitosa.");
+        console.log("✅ Conexión a MongoDB Atlas exitosa.");
         app.locals.client = client;
+        authRouter.setMongoClient(client);
 
         const database = client.db(DB_NAME);
         const usersCollection = database.collection(USERS_COLLECTION);
@@ -279,7 +283,7 @@ async function runServer() {
         });
 
     } catch (err) {
-        console.error("ERROR FATAL: Fallo al inicializar la base de datos local.", err);
+        console.error("ERROR FATAL: Fallo al conectar con MongoDB Atlas.", err);
         process.exit(1);
     }
 }
