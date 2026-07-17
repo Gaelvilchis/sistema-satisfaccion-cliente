@@ -187,7 +187,7 @@ app.post('/api/concentrados', injectDbMiddleware, async (req, res) => {
 
 async function runServer() {
     try {
-        const client = new MongoClient(MONGO_URI);
+        const client = new MongoClient(MONGO_URI, { tlsAllowInvalidCertificates: true });
         await client.connect();
         console.log("✅ Conexión a MongoDB Atlas exitosa.");
         app.locals.client = client;
